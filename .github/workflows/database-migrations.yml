@@ -91,6 +91,7 @@ jobs:
           accessory_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacao_equipamentos_auxiliares;")"
           permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM permissoes;")"
           role_permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papel_permissoes;")"
+          password_reset_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'password_reset_tokens';")"
 
           test "$table_count" -eq 38
           test "$exercise_count" -eq 20
@@ -107,8 +108,7 @@ jobs:
           test "$role_count" -eq 2
           test "$source_count" -eq 1
           test "$accessory_count" -eq 12
-          rate_limit_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'auth_rate_limit_buckets';")"
-          test "$rate_limit_table_count" -eq 1
+          test "$password_reset_table_count" -eq 1
           test "$permission_count" -eq 13
           test "$role_permission_count" -eq 23
 

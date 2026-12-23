@@ -2,7 +2,7 @@
 
 ## Escopo
 
-Identity implementa cadastro, autenticação, validação JWT, rotação de refresh token, permissões e ciclo de vida dos dados do usuário.
+Identity implementa cadastro, autenticação, validação JWT, rotação de refresh token, recuperação de senha, permissões e ciclo de vida dos dados do usuário.
 
 ## Autenticação e segurança
 
@@ -11,16 +11,26 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - Refresh tokens aleatórios opacos, armazenados como SHA-256; duração padrão 30 dias, rotação sob lock e revogação da família quando há reutilização de token revogado.
 - API stateless. Rotas privadas exigem `Authorization: Bearer <accessToken>`.
 - Falhas de login apresentam resposta genérica.
-- Login, cadastro e refresh aplicam rate limiting compartilhado via MySQL; os identificadores são armazenados como HMAC-SHA256, nunca como e-mail/IP em texto puro.
-- Limites padrão: login 60/IP e 5 por combinação conta+IP por janela de 15 minutos; cadastro 5/IP por hora; refresh 30/IP por 15 minutos.
+- Login, cadastro, refresh e recuperação de senha aplicam rate limiting compartilhado via MySQL; os identificadores são armazenados como HMAC-SHA256, nunca como e-mail/IP em texto puro.
+- Limites padrão: login 60/IP e 5 por combinação conta+IP por janela de 15 minutos; cadastro 5/IP por hora; refresh 30/IP por 15 minutos; solicitação de recuperação 5/IP por 15 minutos; conclusão da recuperação 10/IP por 15 minutos.
 - Excesso de tentativas retorna HTTP 429, Problem Details e cabeçalho `Retry-After`. Buckets expirados são removidos periodicamente.
 - O IP remoto é usado por padrão. `X-Forwarded-For` é ignorado; só pode ser confiado com `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR=true` quando o proxy de borda sobrescreve esse cabeçalho e o backend não é acessível diretamente.
 - A role padrão no cadastro é USER. Códigos de permissão são carregados nas claims do JWT.
 - Respostas de domínio e validação usam Problem Details; erros inesperados não expõem SQL ou stack trace.
 
+## Recuperação de senha
+
+- `POST /api/v1/auth/password/forgot` sempre responde HTTP 202 com uma mensagem genérica para não revelar se um e-mail existe.
+- `POST /api/v1/auth/password/reset` recebe o token e a nova senha.
+- O token tem 256 bits aleatórios, é enviado por e-mail, persiste somente como SHA-256, expira em 30 minutos por padrão e só pode ser consumido uma vez.
+- Uma nova solicitação invalida links anteriores da mesma conta. A conclusão altera a senha e revoga todas as sessões de refresh da conta.
+- Tokens inválidos, expirados, usados ou associados a contas inativas recebem o mesmo erro.
+- O recurso falha fechado com HTTP 503 quando SMTP, remetente ou URL do cliente não estão configurados. Falhas do provedor não persistem um novo token.
+- Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `PASSWORD_RESET_MAIL_FROM`, `PASSWORD_RESET_URL` e, opcionalmente, `PASSWORD_RESET_TOKEN_TTL`. A URL deve ser HTTPS em produção.
+
 ## Variáveis
 
-`JWT_SECRET` é obrigatório: Base64 com ao menos 32 bytes aleatórios. Gere com `openssl rand -base64 32`. Opcionalmente, `JWT_ISSUER` (padrão `vigora-backend`), `JWT_ACCESS_TOKEN_TTL` (padrão `PT15M`) e `JWT_REFRESH_TOKEN_TTL` (padrão `P30D`). Os limites podem ser ajustados por `AUTH_LOGIN_RATE_WINDOW`, `AUTH_LOGIN_LIMIT_PER_IP`, `AUTH_LOGIN_LIMIT_PER_ACCOUNT_IP`, `AUTH_REGISTER_RATE_WINDOW`, `AUTH_REGISTER_LIMIT_PER_IP`, `AUTH_REFRESH_RATE_WINDOW`, `AUTH_REFRESH_LIMIT_PER_IP`, `AUTH_RATE_LIMIT_RETENTION), `AUTH_RATE_LIMIT_CLEANUP_DELAY_MS` e `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR`. Banco por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` (`JWT_SECRET` também protege os fingerprints HMAC da limitação de tentativas).
+`JWT_SECRET` é obrigatório: Base64 com ao menos 32 bytes aleatórios. Gere com `openssl rand -base64 32`. Opcionalmente, `JWT_ISSUER` (padrão `vigora-backend`), `JWT_ACCESS_TOKEN_TTL` (padrão `PT15M`) e `JWT_REFRESH_TOKEN_TTL` (padrão `P30D`). Os limites podem ser ajustados por `AUTH_LOGIN_RATE_WINDOW`, `AUTH_LOGIN_LIMIT_PER_IP`, `AUTH_LOGIN_LIMIT_PER_ACCOUNT_IP`, `AUTH_REGISTER_RATE_WINDOW`, `AUTH_REGISTER_LIMIT_PER_IP`, `AUTH_REFRESH_RATE_WINDOW`, `AUTH_REFRESH_LIMIT_PER_IP`, `AUTH_RATE_LIMIT_RETENTION`, `AUTH_RATE_LIMIT_CLEANUP_DELAY_MS` e `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR`. Banco por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` (`JWT_SECRET` também protege os fingerprints HMAC da limitação de tentativas).
 
 ## Endpoints
 
@@ -30,7 +40,9 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 | POST | `/api/v1/auth/login` | Público |
 | POST | `/api/v1/auth/refresh` | Público (refresh token) |
 | POST | `/api/v1/auth/logout` | Público (revoga refresh token) |
-| GET | `/api/v1/users/me` | Autenticado |
+| POST | `/api/v1/auth/password/forgot` | Público (rate limited) |
+| POST | `/api/v1/auth/password/reset` | Público (token de uso único, rate limited) |
+| GET | `/api/v1/users/me` | `USER_READ_SELF` |
 | GET | `/api/v1/users/me/profile` | `PROFILE_READ_SELF` |
 | PUT | `/api/v1/users/me/profile` | `PROFILE_UPDATE_SELF` |
 | GET/POST | `/api/v1/users/me/measures` | `PROFILE_READ_SELF` / `PROFILE_UPDATE_SELF` |
@@ -53,4 +65,4 @@ A exclusão exige a senha atual e remove sessão/ficha/variação/exercício par
 
 ## Limites antes da produção
 
-Não estão incluídos recuperação de senha, verificação de e-mail, login social, MFA ou painel de administração de usuários. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Tokens já emitidos continuam válidos até a expiração curta do access token; clientes devem apagar tokens locais ao solicitar exclusão.
+Verificação de e-mail, MFA e login social ainda não fazem parte do backend. A configuração SMTP é necessária para habilitar a recuperação de senha em produção. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Access tokens já emitidos permanecem válidos até sua expiração curta; após recuperação, refresh tokens são revogados e o cliente deve autenticar novamente.

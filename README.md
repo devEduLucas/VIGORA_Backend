@@ -2,7 +2,7 @@
 
 API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
 
-> **Estado desta branch:** implementação do MVP ampliada e em revisão na [PR #4](https://github.com/devEduLucas/VIGORA_Backend/pull/4). A PR permanece como rascunho e não foi mesclada. As migrations V1–V15 passaram pela aplicação automatizada em MySQL 8.4; consulte os checks na PR antes do merge.
+> **Estado do repositório:** PR #4 (módulos MVP) integrada à `main`. Esta branch adiciona recuperação segura de senha e testes HTTP de autorização; só deve ser considerada pronta após os checks da PR e a configuração SMTP/CORS/TLS no ambiente.
 
 ## Stack
 
@@ -16,13 +16,13 @@ API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricion
 | Jakarta Bean Validation | validação de entrada |
 | MySQL | 8.4 |
 | Flyway | migrations V1–V15 |
-| JUnit 5 / Mockito | testes |
+| JUnit 5 / Mockito | testes unitários e de integração |
 | Maven Wrapper | build e verificação |
 | Spring Boot Actuator | health checks |
 
 ## Módulos
 
-- **identity:** cadastro, login, JWT, rotação de refresh token, rate limiting compartilhado para autenticação, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
+- **identity:** cadastro, login, JWT, rotação de refresh token, rate limiting compartilhado, recuperação de senha por token de uso único via SMTP, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
 - **training:** catálogo oficial e particular de exercícios, variações, grupos musculares, equipamentos, fichas, dias, prescrição por série, sessões, snapshots, histórico e sincronização offline idempotente.
 - **nutrition:** catálogo oficial TACO e alimentos particulares, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com snapshots nutricionais, metas e resumo diário.
 
@@ -42,9 +42,9 @@ IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Fa
 
 ## Banco e migrations
 
-V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos; V14 amplia a atribuição nutricional do snapshot; V15 adiciona buckets compartilhados de rate limiting para autenticação.
+V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos; V14 amplia a atribuição nutricional do snapshot; V15 adiciona buckets compartilhados de rate limiting para autenticação. A tabela de tokens de recuperação já existe desde V1 e é reutilizada sem alterar migrations aplicadas.
 
-Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V15 na ordem numérica em MySQL 8.4 e verifica a contagem dos dados oficiais.
+Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V15 na ordem numérica em MySQL 8.4 e verifica contagem e integridade dos dados oficiais.
 
 ## Configuração local
 
@@ -52,19 +52,24 @@ Pré-requisitos: JDK 21, MySQL 8.4, Git. Crie um schema vazio chamado `vigora_db
 
 | Variável | Obrigatória | Padrão |
 |---|---:|---|
-| `DB_URL` | Não | `jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` |
+| `DB_URL` | Não | JDBC local para `vigora_db` |
 | `DB_USERNAME` | Não | `root` |
 | `DB_PASSWORD` | Não | vazio (somente local) |
 | `JWT_SECRET` | **Sim** | sem padrão; Base64 com pelo menos 32 bytes |
 | `JWT_ISSUER` | Não | `vigora-backend` |
 | `JWT_ACCESS_TOKEN_TTL` | Não | `PT15M` |
 | `JWT_REFRESH_TOKEN_TTL` | Não | `P30D` |
+| `MAIL_HOST` | Para recuperação | sem padrão |
+| `MAIL_PORT` | Não | `587` |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | Conforme SMTP | sem padrão |
+| `PASSWORD_RESET_MAIL_FROM` | Para recuperação | sem padrão |
+| `PASSWORD_RESET_URL` | Para recuperação | URL HTTPS do cliente |
+| `PASSWORD_RESET_TOKEN_TTL` | Não | `PT30M` |
 | `AUTH_LOGIN_LIMIT_PER_IP` | Não | `60` por 15 min |
 | `AUTH_LOGIN_LIMIT_PER_ACCOUNT_IP` | Não | `5` por 15 min |
 | `AUTH_REGISTER_LIMIT_PER_IP` | Não | `5` por 1 hora |
 | `AUTH_REFRESH_LIMIT_PER_IP` | Não | `30` por 15 min |
 | `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR` | Não | `false` |
-| `PORT` | Não | `8080` |
 
 Gere uma chave JWT com `openssl rand -base64 32`. Exemplo Linux/macOS/Git Bash:
 
@@ -84,11 +89,11 @@ $env:DB_URL = "jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKey
 $env:DB_USERNAME = "root"
 $env:DB_PASSWORD = "sua_senha_local"
 $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-.\mvnw.cmd clean verify
-.\mvnw.cmd spring-boot:run
+.mvnw.cmd clean verify
+.mvnw.cmd spring-boot:run
 ```
 
-Nunca versione ou registre o valor de `JWT_SECRET`. Em produção, configure-o no secret manager do provedor.
+Nunca versione ou registre o valor de `JWT_SECRET` ou das credenciais SMTP. Em produção, configure-os no secret manager do provedor. Sem SMTP/remetente/URL configurados, o endpoint de solicitação retorna HTTP 503 sem consultar se o e-mail existe.
 
 ## Endpoints principais
 
@@ -96,7 +101,7 @@ Todos os endpoints de negócio ficam sob `/api/v1`. Os contratos, exemplos e per
 
 | Área | Prefixo |
 |---|---|
-| Cadastro/autenticação | `/auth` |
+| Cadastro/autenticação/recuperação | `/auth` |
 | Perfil/medidas/objetivos/conta | `/users/me` |
 | Exercícios/equipamentos/músculos | `/exercises`, `/equipment`, `/muscle-groups` |
 | Fichas e dias | `/workouts`, `/workout-days` |
@@ -113,10 +118,8 @@ Rotas protegidas exigem `Authorization: Bearer <accessToken>`.
 ./mvnw clean verify
 ```
 
-GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. Os testes unitários cobrem autenticação/permissões, perfil/IMC, hash/idempotência de sessão, cálculo MET e cálculos/conversões nutricionais, incluindo valores ausentes e anomalias da fonte.
-
-A cobertura de integração HTTP e de consultas SQL específicas de domínio ainda precisa ser ampliada antes da produção. Os checks verdes provam compilação, testes existentes e migrations, não substituem teste de aceitação com o cliente Android/Web.
+GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência e ownership, e testes HTTP com MockMvc para autenticação, Problem Details e autorização por permissão. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
 
 ## Fluxo de contribuição
 
-Não desenvolva diretamente na `main`. Crie uma branch por funcionalidade, faça commits pequenos e descritivos, execute testes e abra Pull Request. Não mescle a PR #4 sem revisão funcional, de segurança e de deploy.
+Não desenvolva diretamente na `main`. Crie uma branch por funcionalidade, faça commits pequenos e descritivos, execute testes e abra Pull Request. A integração deve ocorrer somente após revisão funcional, de segurança e de deploy.

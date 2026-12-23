@@ -73,4 +73,21 @@ class AuthRateLimitServiceIntegrationTest {
         assertThrows(RateLimitExceededException.class,
             () -> rateLimitService.checkRefreshAllowed(refreshIp));
     }
+
+    @Test
+    void rateLimitsPasswordResetRequestsAndCompletionsSeparatelyByClientAddress() {
+        String requestIp = "password-reset-request-" + UUID.randomUUID();
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertDoesNotThrow(() -> rateLimitService.checkPasswordResetRequestAllowed(requestIp));
+        }
+        assertThrows(RateLimitExceededException.class,
+            () -> rateLimitService.checkPasswordResetRequestAllowed(requestIp));
+
+        String completionIp = "password-reset-completion-" + UUID.randomUUID();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertDoesNotThrow(() -> rateLimitService.checkPasswordResetCompletionAllowed(completionIp));
+        }
+        assertThrows(RateLimitExceededException.class,
+            () -> rateLimitService.checkPasswordResetCompletionAllowed(completionIp));
+    }
 }
