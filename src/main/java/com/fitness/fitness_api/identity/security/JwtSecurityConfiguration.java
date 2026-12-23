@@ -19,7 +19,8 @@ import java.util.Base64;
 @EnableConfigurationProperties({
     JwtProperties.class,
     AuthRateLimitProperties.class,
-    PasswordResetProperties.class
+    PasswordResetProperties.class,
+    CorsProperties.class
 })
 public class JwtSecurityConfiguration {
 

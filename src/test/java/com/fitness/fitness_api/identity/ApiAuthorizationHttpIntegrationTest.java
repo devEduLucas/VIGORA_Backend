@@ -12,8 +12,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -68,5 +69,26 @@ class ApiAuthorizationHttpIntegrationTest {
                     """))
             .andExpect(status().isServiceUnavailable())
             .andExpect(jsonPath("$.code").value("PASSWORD_RESET_UNAVAILABLE"));
+    }
+
+    @Test
+    void corsPreflightAllowsOnlyAnExplicitlyConfiguredOrigin() throws Exception {
+        mockMvc.perform(options("/api/v1/exercises")
+                .header("Origin", "https://web.vigora.test")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "authorization,content-type"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", "https://web.vigora.test"))
+            .andExpect(header().string("Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("GET")))
+            .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+    }
+
+    @Test
+    void corsRejectsAnOriginThatWasNotConfigured() throws Exception {
+        mockMvc.perform(options("/api/v1/exercises")
+                .header("Origin", "https://attacker.example")
+                .header("Access-Control-Request-Method", "GET"))
+            .andExpect(status().isForbidden())
+            .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 }

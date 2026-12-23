@@ -46,6 +46,10 @@ security:
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}
 
+  cors:
+    # Comma-separated exact origins. Empty means no cross-origin browser access.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
   password-reset:
     token-ttl: ${PASSWORD_RESET_TOKEN_TTL:PT30M}
     mail-from: ${PASSWORD_RESET_MAIL_FROM:}

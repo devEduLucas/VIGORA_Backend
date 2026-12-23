@@ -13,6 +13,7 @@ A aplicação lê:
 | `JWT_ISSUER` | Emissor validado no JWT |
 | `JWT_ACCESS_TOKEN_TTL` | Duração do access token (padrão 15 min) |
 | `JWT_REFRESH_TOKEN_TTL` | Duração do refresh token (padrão 30 dias) |
+| `CORS_ALLOWED_ORIGINS` | Origens exatas separadas por vírgula; vazio bloqueia acesso CORS de browser |
 | `MAIL_HOST` | Servidor SMTP; obrigatório para recuperação de senha |
 | `MAIL_PORT` | Porta SMTP (padrão 587) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciais SMTP, quando exigidas pelo provedor |
@@ -34,6 +35,8 @@ A aplicação lê:
 | `PORT` | Porta HTTP (padrão 8080) |
 
 Gere `JWT_SECRET` localmente com `openssl rand -base64 32` ou com `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))` no PowerShell. Em produção, configurar no secret manager do host. Nunca inserir o valor em Git, README ou logs.
+
+Configure `CORS_ALLOWED_ORIGINS` com os domínios completos, por exemplo `https://app.vigora.com.br,https://www.vigora.com.br`. Não use `*`; a lista é comparada com as origens exatas. CORS permite somente métodos da API e headers `Authorization`, `Content-Type` e `Accept`, expõe `Retry-After` e `Content-Disposition`, e não permite credenciais/cookies. O padrão vazio bloqueia CORS cross-origin; clientes nativos não são afetados.
 
 SMTP deve usar TLS/STARTTLS, credenciais de um remetente validado e timeouts finitos. Não coloque credenciais de e-mail no repositório. Em produção, use URL HTTPS do app e valide o domínio do remetente no provedor.
 
@@ -59,7 +62,7 @@ Comandos:
 
 ## Segurança operacional antes de expor publicamente
 
-1. HTTPS obrigatório e configuração explícita de CORS para os domínios oficiais do cliente web, quando aplicável.
+1. HTTPS obrigatório e `CORS_ALLOWED_ORIGINS` configurado com as origens oficiais exatas do cliente web.
 2. O backend aplica rate limiting compartilhado em MySQL para register/login/refresh e recuperação de senha; mantenha também limites no gateway/WAF para absorver flood antes da aplicação.
 3. Use `X-Forwarded-For` somente quando o proxy sobrescrever o cabeçalho e o backend não puder ser acessado diretamente. A opção `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR` permanece false por padrão.
 4. Guardar refresh token em armazenamento seguro no cliente Android; não usar local storage simples.
@@ -76,10 +79,10 @@ O projeto ainda não configura armazenamento de mídia/objetos/CDN, processament
 
 ## Checklist de release
 
+- [ ] Configurar CORS, TLS, rate limit, monitoramento, backups e alertas no host real.
 - [ ] Configurar e testar o provedor SMTP e o deep link/URL HTTPS de recuperação de senha.
 - [ ] Implementar e validar verificação de e-mail antes de abrir cadastro público.
 - [ ] Executar testes de integração HTTP dos controladores e isolamento entre usuários.
-- [ ] Configurar CORS, TLS, rate limit, monitoramento, backups e alertas no host real.
 - [ ] Validar exclusão/exportação com política de retenção aprovada.
 - [ ] Executar smoke test de cadastro, login, refresh, recuperação, ficha, sessão, refeição, meta e exclusão num ambiente de staging.
 - [ ] Revisão de segurança e privacidade aprovada.
