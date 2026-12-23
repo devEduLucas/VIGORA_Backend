@@ -37,8 +37,8 @@ public class WorkoutRepository {
  }
 
  private List<WorkoutDay> days(UUID workoutId){
-  List<UUID> ids=jdbc.query("SELECT id FROM dias_treino WHERE ficha_treino_id=UUID_TO_BIN(:id) ORDER BY ordem",
-   Map.of("id",workoutId.toString()),(rs,n)->toUuid(rs.getBytes(1)));
+  List<UUID> ids=jdbc.query("SELECT BIN_TO_UUID(id) FROM dias_treino WHERE ficha_treino_id=UUID_TO_BIN(:id) ORDER BY ordem",
+   Map.of("id",workoutId.toString()),(rs,n)->UUID.fromString(rs.getString(1)));
   List<WorkoutDay> result=new ArrayList<>();
   for(UUID id:ids){
    result.addAll(jdbc.query("""
@@ -124,6 +124,16 @@ public class WorkoutRepository {
   jdbc.update("UPDATE fichas_treino w JOIN dias_treino d ON d.ficha_treino_id=w.id SET w.versao=w.versao+1 WHERE d.id=UUID_TO_BIN(:id)",Map.of("id",day.get(0).toString()));return true;
  }
  public boolean ownsWorkout(UUID u,UUID id){return !jdbc.query("SELECT 1 FROM fichas_treino WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL",new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString()),(rs,n)->rs.getInt(1)).isEmpty();}
+ public UUID workoutIdForDay(UUID d,UUID u){ return dayWorkoutId(u,d); }
+ public UUID workoutIdForExercise(UUID exerciseId,UUID userId){
+  List<UUID> ids=jdbc.query("""
+   SELECT BIN_TO_UUID(w.id) FROM exercicios_treino et JOIN dias_treino d ON d.id=et.dia_treino_id
+   JOIN fichas_treino w ON w.id=d.ficha_treino_id
+   WHERE et.id=UUID_TO_BIN(:id) AND w.usuario_id=UUID_TO_BIN(:u) AND w.excluido_em IS NULL
+   """,new MapSqlParameterSource().addValue("id",exerciseId.toString()).addValue("u",userId.toString()),
+   (rs,n)->UUID.fromString(rs.getString(1)));
+  return ids.stream().findFirst().orElse(null);
+ }
  private UUID dayWorkoutId(UUID u,UUID d){
   List<UUID> ids=jdbc.query("SELECT BIN_TO_UUID(w.id) FROM fichas_treino w JOIN dias_treino d ON d.ficha_treino_id=w.id WHERE d.id=UUID_TO_BIN(:d) AND w.usuario_id=UUID_TO_BIN(:u) AND w.excluido_em IS NULL",
    new MapSqlParameterSource().addValue("d",d.toString()).addValue("u",u.toString()),(rs,n)->UUID.fromString(rs.getString(1)));
@@ -136,5 +146,4 @@ public class WorkoutRepository {
   AND (e.proprietario_usuario_id IS NULL OR e.proprietario_usuario_id=UUID_TO_BIN(:u))
   """,new MapSqlParameterSource().addValue("id",v.toString()).addValue("u",u.toString()),(rs,n)->rs.getInt(1)).isEmpty();}
  private static Instant instant(Timestamp t){return t==null?null:t.toInstant();}
- private static UUID toUuid(byte[] bytes){return UUID.nameUUIDFromBytes(bytes);}
 }

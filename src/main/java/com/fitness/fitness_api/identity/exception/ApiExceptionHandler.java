@@ -1,5 +1,6 @@
 package com.fitness.fitness_api.identity.exception;
 
+import com.fitness.fitness_api.shared.api.ApiException;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.EmailAlreadyRegisteredException;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidCredentialsException;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidPasswordException;
@@ -22,6 +23,11 @@ import java.util.Map;
 public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<ProblemDetail> handleApiException(ApiException exception) {
+        return problem(exception.getStatus(), exception.getMessage(), exception.getCode());
+    }
 
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     ResponseEntity<ProblemDetail> handleDuplicateEmail() {
