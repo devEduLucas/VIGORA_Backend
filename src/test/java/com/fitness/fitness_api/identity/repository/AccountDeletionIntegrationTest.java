@@ -153,6 +153,26 @@ class AccountDeletionIntegrationTest {
         assertEquals(0, count("solicitacoes_exclusao_conta", "usuario_id", userId));
     }
 
+    @Test
+    @Transactional
+    void repeatedAccountDeletionDoesNotCreateDuplicateOperationalAuditRecords() {
+        UUID userId = createVerifiedUser();
+        Integer auditBefore = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM solicitacoes_exclusao_conta", Integer.class);
+
+        accountService.delete(userId, "SenhaForte123!");
+
+        RuntimeException secondAttempt = assertThrows(RuntimeException.class,
+            () -> accountService.delete(userId, "SenhaForte123!"));
+        assertTrue(secondAttempt.getMessage() != null
+            || secondAttempt instanceof com.fitness.fitness_api.shared.api.ApiException);
+
+        Integer auditAfter = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM solicitacoes_exclusao_conta", Integer.class);
+        assertEquals(auditBefore + 1, auditAfter);
+        assertEquals(0, count("usuarios", "id", userId));
+    }
+
     private UUID createVerifiedUser() {
         UUID id = UUID.randomUUID();
         jdbc.update("""
