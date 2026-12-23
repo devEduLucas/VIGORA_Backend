@@ -301,6 +301,7 @@ public class WorkoutRepository {
    """, Map.of("dayId", dayId.toString()),
    (rs, row) -> UUID.fromString(rs.getString(1)));
   if (!sameMembers(currentIds, orderedIds) || currentIds.size() > 100) return false;
+  if (currentIds.equals(orderedIds)) return true;
   if (orderedIds.isEmpty()) return true;
   jdbc.update("""
    UPDATE exercicios_treino SET ordem=ordem+10000
