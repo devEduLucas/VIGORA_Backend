@@ -126,9 +126,15 @@ class WorkoutEditingIntegrationTest {
             ))
         );
         sessions.create(owner, sessionRequest, "snapshot-integrity-test");
+        assertTrue(sessions.complete(owner, sessionId,
+            Instant.parse("2026-12-23T10:45:00Z"), new BigDecimal("8.0"),
+            "Completed before editing", new BigDecimal("55.00")));
 
         SessionDetail before = sessions.find(owner, sessionId);
         assertNotNull(before);
+        assertEquals("CONCLUIDA", before.status());
+        assertEquals(Instant.parse("2026-12-23T10:45:00Z"), before.finishedAt());
+        assertEquals(new BigDecimal("55.00"), before.estimatedCalories());
         assertEquals("Original workout", before.workoutName());
         assertEquals("Original day", before.dayName());
         assertEquals("Session exercise snapshot", before.exercises().getFirst().notes());
@@ -148,6 +154,9 @@ class WorkoutEditingIntegrationTest {
         ));
 
         SessionDetail after = sessions.find(owner, sessionId);
+        assertEquals("CONCLUIDA", after.status());
+        assertEquals(Instant.parse("2026-12-23T10:45:00Z"), after.finishedAt());
+        assertEquals(new BigDecimal("55.00"), after.estimatedCalories());
         assertEquals("Original workout", after.workoutName());
         assertEquals("Original day", after.dayName());
         assertEquals(variations.get(0), after.exercises().getFirst().variationId());
