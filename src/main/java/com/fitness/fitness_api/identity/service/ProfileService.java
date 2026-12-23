@@ -19,6 +19,7 @@ public class ProfileService {
   return new ProfileResponse(p.id(),p.name(),p.email(),p.birthDate(),p.height(),p.activity(),p.timeZone(),p.latestWeight(),bmi);
  }
  @Transactional public ProfileResponse update(UUID u,ProfileUpdateRequest r){
+  if(repository.profile(u)==null)throw ApiException.notFound("USER_NOT_FOUND","Usuário não encontrado.");
   if(r.dateOfBirth()!=null&&r.dateOfBirth().isAfter(LocalDate.now()))throw ApiException.badRequest("INVALID_BIRTH_DATE","A data de nascimento não pode estar no futuro.");
   try{ZoneId.of(r.timeZone());}catch(DateTimeException ex){throw ApiException.badRequest("INVALID_TIME_ZONE","Fuso horário inválido.");}
   repository.update(u,r);return get(u);
