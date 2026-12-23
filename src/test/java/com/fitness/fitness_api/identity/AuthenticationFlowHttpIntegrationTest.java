@@ -1,0 +1,131 @@
+package com.fitness.fitness_api.identity;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class AuthenticationFlowHttpIntegrationTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JsonMapper jsonMapper;
+
+    @Test
+    @Transactional
+    void registerLoginRefreshAndReplayProtectionWorkThroughTheRealHttpSecurityChain() throws Exception {
+        String email = "http-flow-" + UUID.randomUUID() + "@vigora.invalid";
+        String password = "SenhaSegura123!";
+        String clientIp = "198.51.100.91";
+
+        MvcResult registration = mockMvc.perform(post("/api/v1/auth/register")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "nomeCompleto", "HTTP Integration User",
+                    "email", email,
+                    "senha", password
+                ))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+            .andReturn();
+
+        String registeredAccessToken = jsonMapper
+            .readTree(registration.getResponse().getContentAsString())
+            .get("accessToken").asString();
+
+        // This exercises the signed token decoder, issuer validation, authority conversion,
+        // method security and the protected route rather than injecting a mocked Jwt principal.
+        mockMvc.perform(get("/api/v1/exercises")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + registeredAccessToken)
+                .param("page", "0")
+                .param("size", "1")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                }))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray());
+
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "email", email,
+                    "senha", password
+                ))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+            .andReturn();
+
+        String originalRefreshToken = jsonMapper
+            .readTree(login.getResponse().getContentAsString())
+            .get("refreshToken").asString();
+
+        MvcResult refresh = mockMvc.perform(post("/api/v1/auth/refresh")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "refreshToken", originalRefreshToken
+                ))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+            .andReturn();
+
+        String rotatedRefreshToken = jsonMapper
+            .readTree(refresh.getResponse().getContentAsString())
+            .get("refreshToken").asString();
+        assertNotEquals(originalRefreshToken, rotatedRefreshToken);
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "refreshToken", originalRefreshToken
+                ))))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
+
+        // Reusing a revoked token revokes its entire family, including the rotated token.
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "refreshToken", rotatedRefreshToken
+                ))))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
+    }
+}
