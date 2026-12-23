@@ -19,7 +19,9 @@ Na branch principal analisada:
 
 A classe inicial está atualmente em com.fitness.fitness_api. A configuração YAML contém apenas spring.application.name: fitness-api.
 
-Ainda não há módulos de domínio, entidades, repositories, controllers de negócio ou migrations SQL na árvore da branch principal analisada.
+Esta branch adiciona o baseline relacional V1–V7 em src/main/resources/db/migration: 35 tabelas e seeds iniciais de 20 exercícios, 38 variações, 16 grupos musculares e 27 equipamentos. O workflow de CI valida o SQL em MySQL 8.4; o resultado desse workflow deve ser conferido no Pull Request.
+
+Ainda não há módulos Java de domínio, entidades JPA, repositories, services ou controllers de negócio. A classe inicial permanece no pacote gerado com.fitness.fitness_api até uma refatoração própria.
 
 ## 2. Stack definida
 
@@ -227,8 +229,8 @@ O banco não deve estar exposto publicamente sem necessidade. O backend é o ún
 
 ## 12. Migrations
 
-A modelagem e o primeiro conjunto de migrations precisam incorporar todos os pontos de docs/DATABASE.md antes da primeira aplicação em um ambiente compartilhado.
+O baseline inicial V1–V7 está sendo adicionado nesta branch e deve ser revisado e validado pelo workflow MySQL 8.4 antes de qualquer aplicação em ambiente compartilhado.
 
-Enquanto nenhuma migration tiver sido aplicada em ambiente que precise preservar dados, o baseline poderá ser corrigido diretamente. Depois de uma migration compartilhada ou publicada, não editar arquivos antigos: criar uma nova versão Flyway.
+Como o baseline ainda não foi aplicado em ambiente que precise preservar dados, correções podem ser feitas diretamente nestas migrations durante a revisão. Depois de aprovado e aplicado em ambiente compartilhado ou persistente, não editar arquivos antigos: criar uma nova versão Flyway.
 
 O DBML deve ser regenerado ou reconciliado a partir do SQL aprovado, para evitar divergência entre diagrama e implementação.

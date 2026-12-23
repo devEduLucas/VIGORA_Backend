@@ -1,0 +1,163 @@
+name: Database migrations
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/main/resources/db/migration/**'
+      - '.github/workflows/database-migrations.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/main/resources/db/migration/**'
+      - '.github/workflows/database-migrations.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mysql-84-migrations:
+    name: Validate migrations on MySQL 8.4
+    runs-on: ubuntu-latest
+    env:
+      MYSQL_ROOT_PASSWORD: vigora_ci_root_password
+      MYSQL_DATABASE: vigora_ci
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: vigora_ci_root_password
+          MYSQL_DATABASE: vigora_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wait for MySQL and install client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mysql-client
+          for attempt in {1..30}; do
+            if mysqladmin ping --host=127.0.0.1 --user=root --password="$MYSQL_ROOT_PASSWORD" --silent; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MySQL did not become ready in time."
+          exit 1
+
+      - name: Apply versioned SQL migrations
+        run: |
+          set -euo pipefail
+          for migration in src/main/resources/db/migration/V*.sql; do
+            echo "Applying ${migration}"
+            mysql \
+              --protocol=TCP \
+              --host=127.0.0.1 \
+              --port=3306 \
+              --user=root \
+              --password="$MYSQL_ROOT_PASSWORD" \
+              "$MYSQL_DATABASE" < "$migration"
+          done
+
+      - name: Verify schema and seeded catalog
+        run: |
+          set -euo pipefail
+          mysql_cmd=(mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" --batch --skip-column-names "$MYSQL_DATABASE" -e)
+
+          table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE';")"
+          exercise_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM exercicios;")"
+          variation_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacoes_exercicios;")"
+          muscle_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM grupos_musculares;")"
+          equipment_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM equipamentos;")"
+          nutrient_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM nutrientes;")"
+          role_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papeis;")"
+          source_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM fontes_nutricionais WHERE codigo = 'TACO';")"
+          accessory_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacao_equipamentos_auxiliares;")"
+
+          test "$table_count" -eq 35
+          test "$exercise_count" -eq 20
+          test "$variation_count" -eq 38
+          test "$muscle_count" -eq 16
+          test "$equipment_count" -eq 27
+          test "$nutrient_count" -eq 9
+          test "$role_count" -eq 2
+          test "$source_count" -eq 1
+          test "$accessory_count" -eq 12
+
+      - name: Verify official catalog uniqueness
+        run: |
+          set -euo pipefail
+          if mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" \
+            -e "INSERT INTO exercicios (id, proprietario_usuario_id, codigo_oficial, nome, slug, categoria) VALUES (UUID_TO_BIN('42000000-0000-4000-8000-000000000001'), NULL, NULL, 'Supino duplicado', 'supino-reto', 'FORCA');" \
+            >/tmp/duplicate-exercise.log 2>&1; then
+            echo "An official exercise with a duplicate slug was accepted."
+            exit 1
+          fi
+          echo "Duplicate official exercise correctly rejected."
+
+      - name: Verify custom variation uniqueness
+        run: |
+          set -euo pipefail
+          mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" <<'SQL'
+          INSERT INTO usuarios (id, nome_completo, email, senha_hash, status)
+          VALUES (UUID_TO_BIN('41000000-0000-4000-8000-000000000001'), 'CI Test User', 'ci-user@vigora.invalid', 'not-a-real-password-hash', 'ATIVO');
+
+          -- A user-owned variation may extend an official exercise using the same slug.
+          INSERT INTO variacoes_exercicios (id, exercicio_id, proprietario_usuario_id, nome, slug, equipamento_principal_id, status)
+          VALUES (UUID_TO_BIN('43000000-0000-4000-8000-000000000001'), UUID_TO_BIN('32000000-0000-4000-8000-000000000001'), UUID_TO_BIN('41000000-0000-4000-8000-000000000001'), 'Supino com pegada personalizada', 'barra', UUID_TO_BIN('31000000-0000-4000-8000-000000000001'), 'ATIVO');
+
+          INSERT INTO exercicios (id, proprietario_usuario_id, codigo_oficial, nome, slug, categoria, status)
+          VALUES (UUID_TO_BIN('42000000-0000-4000-8000-000000000002'), UUID_TO_BIN('41000000-0000-4000-8000-000000000001'), NULL, 'Exercício particular de teste', 'exercicio-particular-teste', 'FORCA', 'ATIVO');
+
+          INSERT INTO variacoes_exercicios (id, exercicio_id, proprietario_usuario_id, nome, slug, equipamento_principal_id, status)
+          VALUES (UUID_TO_BIN('43000000-0000-4000-8000-000000000003'), UUID_TO_BIN('42000000-0000-4000-8000-000000000002'), UUID_TO_BIN('41000000-0000-4000-8000-000000000001'), 'Variação particular de teste', 'variacao-particular', UUID_TO_BIN('31000000-0000-4000-8000-000000000016'), 'ATIVO');
+          SQL
+
+          if mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" \
+            -e "INSERT INTO variacoes_exercicios (id, exercicio_id, proprietario_usuario_id, nome, slug, equipamento_principal_id, status) VALUES (UUID_TO_BIN('43000000-0000-4000-8000-000000000002'), UUID_TO_BIN('32000000-0000-4000-8000-000000000001'), UUID_TO_BIN('41000000-0000-4000-8000-000000000001'), 'Outra variação duplicada', 'barra', UUID_TO_BIN('31000000-0000-4000-8000-000000000001'), 'ATIVO');" \
+            >/tmp/duplicate-variation.log 2>&1; then
+            echo "A duplicate user-owned variation slug was accepted."
+            exit 1
+          fi
+          echo "Duplicate user-owned variation correctly rejected."
+
+      - name: Verify active-session uniqueness
+        run: |
+          set -euo pipefail
+          mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" <<'SQL'
+          INSERT INTO sessoes_treino (id, usuario_id, fuso_horario_snapshot, status, iniciada_em)
+          VALUES (UUID_TO_BIN('44000000-0000-4000-8000-000000000001'), UUID_TO_BIN('41000000-0000-4000-8000-000000000001'), 'America/Sao_Paulo', 'EM_ANDAMENTO', CURRENT_TIMESTAMP(6));
+
+          INSERT INTO exercicios_sessao (id, sessao_treino_id, variacao_exercicio_id, ordem, nome_exercicio_snapshot, nome_variacao_snapshot)
+          VALUES (UUID_TO_BIN('45000000-0000-4000-8000-000000000001'), UUID_TO_BIN('44000000-0000-4000-8000-000000000001'), UUID_TO_BIN('43000000-0000-4000-8000-000000000003'), 1, 'Exercício particular de teste', 'Variação particular de teste');
+          SQL
+
+          if mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" \
+            -e "INSERT INTO sessoes_treino (id, usuario_id, fuso_horario_snapshot, status, iniciada_em) VALUES (UUID_TO_BIN('44000000-0000-4000-8000-000000000002'), UUID_TO_BIN('41000000-0000-4000-8000-000000000001'), 'America/Sao_Paulo', 'EM_ANDAMENTO', CURRENT_TIMESTAMP(6));" \
+            >/tmp/duplicate-session.log 2>&1; then
+            echo "A second active session for the same user was accepted."
+            exit 1
+          fi
+          echo "Second active session correctly rejected."
+
+      - name: Verify transactional account deletion order
+        run: |
+          set -euo pipefail
+          mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" <<'SQL'
+          START TRANSACTION;
+          DELETE FROM sessoes_treino WHERE usuario_id = UUID_TO_BIN('41000000-0000-4000-8000-000000000001');
+          DELETE FROM fichas_treino WHERE usuario_id = UUID_TO_BIN('41000000-0000-4000-8000-000000000001');
+          DELETE FROM variacoes_exercicios WHERE proprietario_usuario_id = UUID_TO_BIN('41000000-0000-4000-8000-000000000001');
+          DELETE FROM exercicios WHERE proprietario_usuario_id = UUID_TO_BIN('41000000-0000-4000-8000-000000000001');
+          DELETE FROM usuarios WHERE id = UUID_TO_BIN('41000000-0000-4000-8000-000000000001');
+          COMMIT;
+          SQL

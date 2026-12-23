@@ -2,7 +2,7 @@
 
 API da plataforma VIGORA, um aplicativo Android de treinamento físico e acompanhamento nutricional. O backend centraliza identidade, autenticação, catálogo de exercícios, fichas, sessões de treino, registros alimentares e futuras integrações com inteligência artificial.
 
-> **Status atual:** scaffold inicial do Spring Boot. A modelagem definitiva e as migrations revisadas ainda precisam ser incorporadas ao repositório. As funcionalidades descritas nesta documentação representam o escopo planejado, não funcionalidades já implementadas.
+> **Status atual:** scaffold inicial do Spring Boot mais baseline relacional em revisão. Esta branch adiciona as migrations V1–V7, com 35 tabelas e seeds iniciais. As funcionalidades descritas nesta documentação representam o escopo planejado; módulos Java de domínio, entidades JPA, repositories e controllers de negócio ainda não foram implementados.
 
 ## Stack
 
@@ -39,13 +39,17 @@ O aplicativo cliente será desenvolvido separadamente com React Native, Expo e T
 - [Visão do produto e escopo funcional](docs/PROJECT_OVERVIEW.md)
 - [Arquitetura e contratos da API](docs/ARCHITECTURE.md)
 - [Modelo de dados e checklist do banco](docs/DATABASE.md)
+- [Baseline SQL e diagrama DBML](docs/database/README.md)
+- [Diagrama DBML](docs/database/fitness-api-erd.dbml)
 - [Padrões de contribuição](CONTRIBUTING.md)
 
 ## Estado atual do repositório
 
 O repositório contém o projeto inicial gerado pelo Spring Initializr: classe de inicialização, configuração mínima em src/main/resources/application.yaml, dependências em pom.xml, Maven Wrapper e teste inicial de carregamento do contexto.
 
-**As migrations SQL e as entidades de domínio ainda não estão presentes na branch main.** O pacote de schema analisado anteriormente precisa ser revisado conforme o checklist de docs/DATABASE.md antes de ser incorporado.
+**Baseline SQL:** esta branch adiciona V1–V7 em src/main/resources/db/migration, com 35 tabelas e catálogo inicial de 20 exercícios, 38 variações, 16 grupos musculares e 27 equipamentos. O workflow database-migrations.yml executa as migrations em MySQL 8.4 e verifica constraints e seeds; a execução real no GitHub Actions ainda precisa ser confirmada antes de considerar o baseline aprovado.
+
+**Ainda não implementado:** módulos Java de domínio, entidades JPA, repositories, services e controllers de negócio. Consulte docs/DATABASE.md e docs/database/README.md antes de alterar o schema.
 
 A estrutura Java gerada atualmente usa o pacote com.fitness.fitness_api. A organização modular descrita na documentação é o destino arquitetural planejado; a migração do pacote deve ocorrer em uma alteração própria e testada.
 
