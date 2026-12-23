@@ -37,14 +37,15 @@ public class TrainingSessionService {
   BigDecimal calories=null;
   if(weight!=null){
    BigDecimal total=BigDecimal.ZERO;
+   boolean hasValidatedMet=false;
    for(var duration:repository.exerciseDurations(userId,id)){
     long seconds=duration.finished()!=null&&duration.started()!=null
       ? Math.max(0,Duration.between(duration.started(),duration.finished()).getSeconds())
       : duration.setDurationSeconds();
     BigDecimal estimate=TrainingSessionRules.estimateCalories(duration.met(),weight,seconds);
-    if(estimate!=null)total=total.add(estimate);
+    if(estimate!=null){total=total.add(estimate);hasValidatedMet=true;}
    }
-   calories=total;
+   calories=hasValidatedMet?total:null;
   }
   if(!repository.complete(userId,id,request.finishedAt(),request.perceivedEffort(),request.notes(),calories))
     throw ApiException.conflict("SESSION_STATE_CHANGED","A sessão foi alterada por outra operação.");
@@ -68,6 +69,7 @@ public class TrainingSessionService {
  }
  private void validate(SessionSyncRequest r){
   try{ZoneId.of(r.timeZone());}catch(DateTimeException ex){throw ApiException.badRequest("INVALID_TIME_ZONE","Fuso horário inválido.");}
+  if(r.startedAt().isAfter(Instant.now().plusSeconds(60)))throw ApiException.badRequest("INVALID_SESSION_START","O início da sessão não pode estar no futuro.");
   if((r.workoutId()==null)!=(r.workoutDayId()==null))throw ApiException.badRequest("INVALID_WORKOUT_REFERENCE","Ficha e dia devem ser informados juntos.");
   if(r.exercises().stream().anyMatch(e->e.workoutExerciseId()!=null)&&r.workoutDayId()==null)
    throw ApiException.badRequest("INVALID_PLANNED_EXERCISE","Exercícios planejados exigem referência à ficha e ao dia de origem.");

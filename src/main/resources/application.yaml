@@ -29,7 +29,7 @@ server:
 security:
   jwt:
     # Required: Base64-encoded secret with at least 256 bits. Never commit the production value.
-    secret: \${JWT_SECRET}
-    issuer: \${JWT_ISSUER:vigora-backend}
-    access-token-ttl: \${JWT_ACCESS_TOKEN_TTL:PT15M}
-    refresh-token-ttl: \${JWT_REFRESH_TOKEN_TTL:P30D}
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:vigora-backend}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}

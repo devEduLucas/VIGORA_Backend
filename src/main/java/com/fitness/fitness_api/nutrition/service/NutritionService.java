@@ -17,6 +17,9 @@ public class NutritionService {
  @Transactional(readOnly=true) public FoodDetail getFood(UUID u,UUID id){return foods.find(u,id).orElseThrow(()->ApiException.notFound("FOOD_NOT_FOUND","Alimento não encontrado."));}
  @Transactional public FoodDetail createFood(UUID u,CreateFoodRequest r){
   if(r.nutrients().stream().map(NutrientInput::code).distinct().count()!=r.nutrients().size())throw ApiException.badRequest("DUPLICATE_NUTRIENT","Cada nutriente deve aparecer uma única vez.");
+  Set<String> required=Set.of("ENERGY_KCAL","PROTEIN_G","CARBOHYDRATE_G","TOTAL_FAT_G","FIBER_G");
+  Set<String> supplied=new HashSet<>();r.nutrients().forEach(n->supplied.add(n.code()));
+  if(!supplied.containsAll(required))throw ApiException.badRequest("MISSING_REQUIRED_NUTRIENTS","Informe energia, proteínas, carboidratos, gorduras totais e fibras por 100 g/ml.");
   if(r.portions()!=null&&r.portions().stream().filter(PortionInput::standard).count()>1)throw ApiException.badRequest("MULTIPLE_DEFAULT_PORTIONS","Defina no máximo uma porção padrão.");
   if(r.portions()!=null&&r.portions().stream().anyMatch(p->p.equivalentGrams()==null&&p.equivalentMl()==null))throw ApiException.badRequest("INVALID_PORTION","Cada porção deve possuir equivalência em gramas ou mililitros.");
   try{UUID id=foods.createPrivate(u,r);return getFood(u,id);}catch(DataIntegrityViolationException ex){throw ApiException.badRequest("INVALID_FOOD_DATA","Não foi possível cadastrar o alimento. Verifique os nutrientes e porções informados.");}
