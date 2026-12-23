@@ -355,8 +355,10 @@ public class WorkoutRepository {
 
  private boolean samePrescriptions(List<PrescriptionInput> current,List<PrescriptionInput> requested){
   if(current.size()!=requested.size())return false;
+  List<PrescriptionInput> requestedByOrder=requested.stream()
+   .sorted(Comparator.comparingInt(PrescriptionInput::order)).toList();
   for(int i=0;i<current.size();i++){
-   PrescriptionInput a=current.get(i),b=requested.get(i);
+   PrescriptionInput a=current.get(i),b=requestedByOrder.get(i);
    if(a.order()!=b.order()
        ||!Objects.equals(a.repsMin(),b.repsMin())
        ||!Objects.equals(a.repsMax(),b.repsMax())
