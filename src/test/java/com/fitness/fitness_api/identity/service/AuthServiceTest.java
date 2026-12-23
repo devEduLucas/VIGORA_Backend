@@ -132,6 +132,17 @@ class AuthServiceTest {
     }
 
     @Test
+    void loginRejectsPasswordsBeyondBcryptByteLimitWithoutAuthenticating() {
+        String password = "a".repeat(73);
+
+        assertThrows(InvalidCredentialsException.class, () ->
+            authService.login(new LoginRequest("eduardo@example.com", password))
+        );
+
+        verify(authenticationManager, never()).authenticate(any());
+    }
+
+    @Test
     void loginReturnsGenericFailureForInvalidCredentials() {
         when(authenticationManager.authenticate(any()))
             .thenThrow(new BadCredentialsException("user does not exist"));
