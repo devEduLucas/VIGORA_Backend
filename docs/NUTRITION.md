@@ -14,7 +14,7 @@ O módulo oferece catálogo global e particular de alimentos, nutrientes por 100
 | PUT | `/api/v1/nutrition/foods/{id}` | `NUTRITION_WRITE` |
 | DELETE | `/api/v1/nutrition/foods/{id}` | `NUTRITION_WRITE` |
 
-A busca é paginada e retorna alimentos oficiais ou pertencentes ao usuário. Alimentos globais são somente leitura para usuários comuns; o POST cria alimento particular. O cadastro aceita a lista de nutrientes que existe para o alimento, sem exigir que todos tenham sido medidos. Valor ausente não é tratado como zero. O PUT substitui todos os campos editáveis, nutrientes e porções de um alimento particular pertencente ao usuário autenticado. O DELETE faz exclusão lógica e retira o alimento das consultas atuais. Itens de refeição não são recalculados nem removidos: continuam com nome, marca, valores e origem registrados no snapshot histórico.
+A busca é paginada e retorna alimentos oficiais ou pertencentes ao usuário. Alimentos globais são somente leitura para usuários comuns; o POST cria alimento particular. O cadastro aceita a lista de nutrientes que existe para o alimento, sem exigir que todos tenham sido medidos. Valor ausente não é tratado como zero. O PUT substitui todos os campos editáveis, nutrientes e porções de um alimento particular pertencente ao usuário autenticado quando há mudança real. Um PUT semanticamente idêntico não recria as relações e preserva os UUIDs das porções já retornadas pela API. O DELETE faz exclusão lógica e retira o alimento das consultas atuais. Itens de refeição não são recalculados nem removidos: continuam com nome, marca, valores e origem registrados no snapshot histórico.
 
 ## Catálogo oficial TACO
 
@@ -57,7 +57,7 @@ Macros e energia são multiplicados pela quantidade equivalente na unidade-base 
 | PUT | `/api/v1/nutrition/meals/{id}` | `NUTRITION_WRITE` |
 | DELETE | `/api/v1/nutrition/meals/{id}` | `NUTRITION_WRITE` |
 
-Cada item preserva nome/marca, quantidade, unidade, gramas/ml quando conhecidos, energia, macros, sódio, outros nutrientes, nutrientes ausentes e referência da fonte. Alterações futuras no catálogo não alteram o histórico alimentar. O PUT de refeição é uma substituição completa: recalcula e substitui os snapshots dos itens de forma atômica, mantendo o fuso horário original da gravação. A exclusão da refeição é lógica.
+Cada item preserva nome/marca, quantidade, unidade, gramas/ml quando conhecidos, energia, macros, sódio, outros nutrientes, nutrientes ausentes e referência da fonte. Alterações futuras no catálogo não alteram o histórico alimentar. O PUT de refeição recalcula e substitui os snapshots dos itens de forma atômica quando o conteúdo realmente muda, mantendo o fuso horário original da gravação. Um PUT semanticamente idêntico é tratado como no-op e preserva os UUIDs dos itens já persistidos. A exclusão da refeição é lógica.
 
 ## Metas e resumo diário
 
