@@ -162,10 +162,10 @@ class AccountDeletionIntegrationTest {
 
         accountService.delete(userId, "SenhaForte123!");
 
-        RuntimeException secondAttempt = assertThrows(RuntimeException.class,
+        com.fitness.fitness_api.shared.api.ApiException secondAttempt = assertThrows(
+            com.fitness.fitness_api.shared.api.ApiException.class,
             () -> accountService.delete(userId, "SenhaForte123!"));
-        assertTrue(secondAttempt.getMessage() != null
-            || secondAttempt instanceof com.fitness.fitness_api.shared.api.ApiException);
+        assertEquals("USER_NOT_FOUND", secondAttempt.getCode());
 
         Integer auditAfter = jdbc.queryForObject(
             "SELECT COUNT(*) FROM solicitacoes_exclusao_conta", Integer.class);
