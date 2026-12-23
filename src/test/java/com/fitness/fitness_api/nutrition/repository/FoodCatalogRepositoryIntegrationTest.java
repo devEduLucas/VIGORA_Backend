@@ -42,7 +42,9 @@ class FoodCatalogRepositoryIntegrationTest {
 
         FoodDetail detail = repository.find(anonymousUser, firstPage.content().get(0).id()).orElseThrow();
         assertEquals("G", detail.baseMeasure());
-        assertEquals("TACO", detail.sourceName() == null ? null : "TACO");
+        assertEquals("Tabela Brasileira de Composição de Alimentos", detail.sourceName());
+        assertTrue(detail.sourceVersion().contains("TACO 4"));
+        assertTrue(detail.attribution().contains("NEPA/UNICAMP"));
         assertFalse(detail.portions().isEmpty());
         assertTrue(detail.portions().stream().anyMatch(portion ->
             portion.standard()
