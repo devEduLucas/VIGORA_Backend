@@ -6,6 +6,9 @@ import com.fitness.fitness_api.identity.dto.LogoutRequest;
 import com.fitness.fitness_api.identity.dto.RefreshRequest;
 import com.fitness.fitness_api.identity.dto.RegisterRequest;
 import com.fitness.fitness_api.identity.service.AuthService;
+import com.fitness.fitness_api.identity.service.AuthRateLimitService;
+import com.fitness.fitness_api.identity.security.ClientAddressResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,19 +25,30 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthRateLimitService authRateLimitService;
+    private final ClientAddressResolver clientAddressResolver;
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<AuthResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkRegistrationAllowed(clientAddressResolver.resolve(servletRequest));
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+    public AuthResponse login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkLoginAllowed(request.email(), clientAddressResolver.resolve(servletRequest));
         return authService.login(request);
     }
 
     @PostMapping("/refresh")
-    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
+    public AuthResponse refresh(
+            @Valid @RequestBody RefreshRequest request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkRefreshAllowed(clientAddressResolver.resolve(servletRequest));
         return authService.refresh(request);
     }
 

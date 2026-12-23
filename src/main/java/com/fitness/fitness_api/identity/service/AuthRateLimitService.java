@@ -1,0 +1,82 @@
+package com.fitness.fitness_api.identity.service;
+
+import com.fitness.fitness_api.identity.exception.RateLimitExceededException;
+import com.fitness.fitness_api.identity.repository.AuthRateLimitRepository;
+import com.fitness.fitness_api.identity.security.AuthRateLimitProperties;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.Mac;
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.Locale;
+
+@Service
+public class AuthRateLimitService {
+    private final AuthRateLimitRepository repository;
+    private final AuthRateLimitProperties properties;
+    private final SecretKey hashingKey;
+
+    public AuthRateLimitService(
+            AuthRateLimitRepository repository,
+            AuthRateLimitProperties properties,
+            SecretKey jwtSecretKey) {
+        this.repository = repository;
+        this.properties = properties;
+        this.hashingKey = jwtSecretKey;
+    }
+
+    public void checkLoginAllowed(String email, String clientAddress) {
+        String address = normalizeAddress(clientAddress);
+        consume("LOGIN_IP", address, properties.loginWindow(), properties.loginPerIp());
+        consume("LOGIN_ACCOUNT_IP", normalizeEmail(email) + "|" + address,
+            properties.loginWindow(), properties.loginPerAccountIp());
+    }
+
+    public void checkRegistrationAllowed(String clientAddress) {
+        consume("REGISTER_IP", normalizeAddress(clientAddress),
+            properties.registrationWindow(), properties.registrationPerIp());
+    }
+
+    public void checkRefreshAllowed(String clientAddress) {
+        consume("REFRESH_IP", normalizeAddress(clientAddress),
+            properties.refreshWindow(), properties.refreshPerIp());
+    }
+
+    public int cleanupExpiredBuckets() {
+        return repository.deleteOlderThan(Instant.now().minus(properties.cleanupRetention()));
+    }
+
+    private void consume(String scope, String subject, Duration window, int maximumAttempts) {
+        long windowSeconds = Math.max(1, window.toSeconds());
+        long nowSeconds = Instant.now().getEpochSecond();
+        long bucketStartSeconds = Math.floorDiv(nowSeconds, windowSeconds) * windowSeconds;
+        Instant bucketStart = Instant.ofEpochSecond(bucketStartSeconds);
+
+        int attempts = repository.increment(scope, hash(scope + "\n" + subject), bucketStart, maximumAttempts);
+        if (attempts > maximumAttempts) {
+            long retryAfter = bucketStartSeconds + windowSeconds - nowSeconds;
+            throw new RateLimitExceededException(retryAfter);
+        }
+    }
+
+    private String hash(String value) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(hashingKey);
+            return HexFormat.of().formatHex(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("HMAC-SHA256 is required for auth rate-limit keys.", exception);
+        }
+    }
+
+    private static String normalizeEmail(String email) {
+        return email == null ? "unknown" : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizeAddress(String address) {
+        return address == null || address.isBlank() ? "unknown" : address.trim();
+    }
+}
