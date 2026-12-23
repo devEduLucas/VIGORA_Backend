@@ -38,6 +38,7 @@ IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Fa
 - [Operação, deploy e prontidão](docs/OPERATIONS.md)
 - [Modelo de dados](docs/DATABASE.md)
 - [Baseline e DER](docs/database/README.md)
+- [Estratégia de testes](docs/TESTING.md)
 - [Contribuição](CONTRIBUTING.md)
 
 ## Banco e migrations
