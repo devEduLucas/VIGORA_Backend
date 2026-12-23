@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -16,9 +17,11 @@ import java.util.*;
 public class MealRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final JsonMapper jsonMapper;
 
-    public MealRepository(NamedParameterJdbcTemplate jdbc) {
+    public MealRepository(NamedParameterJdbcTemplate jdbc, JsonMapper jsonMapper) {
         this.jdbc = jdbc;
+        this.jsonMapper = jsonMapper;
     }
 
     @Transactional
@@ -56,6 +59,15 @@ public class MealRepository {
             return false;
         }
 
+        MealDetail existing = find(userId, mealId).orElseThrow();
+        if (Objects.equals(existing.name(), request.name().trim())
+                && Objects.equals(existing.type(), request.type())
+                && Objects.equals(existing.consumedAt(), request.consumedAt())
+                && Objects.equals(existing.notes(), request.notes())
+                && sameItems(existing.items(), items)) {
+            return true;
+        }
+
         jdbc.update("""
             UPDATE refeicoes
             SET nome=:name, tipo=:type, consumida_em=:consumedAt, observacoes=:notes
@@ -76,6 +88,66 @@ public class MealRepository {
             Map.of("mealId", mealId.toString()));
         insertItems(mealId, items);
         return true;
+    }
+
+    private boolean sameItems(List<MealItem> existing, List<PreparedItem> requested) {
+        if (existing.size() != requested.size()) {
+            return false;
+        }
+
+        List<MealItem> remaining = new ArrayList<>(existing);
+        for (PreparedItem candidate : requested) {
+            int match = -1;
+            for (int index = 0; index < remaining.size(); index++) {
+                if (sameItem(remaining.get(index), candidate)) {
+                    match = index;
+                    break;
+                }
+            }
+            if (match < 0) {
+                return false;
+            }
+            remaining.remove(match);
+        }
+        return remaining.isEmpty();
+    }
+
+    private boolean sameItem(MealItem stored, PreparedItem candidate) {
+        Calculated calculated = candidate.calculated();
+        FoodDetail food = candidate.food();
+        return Objects.equals(stored.foodId(), food.id())
+            && Objects.equals(stored.foodName(), food.name())
+            && Objects.equals(stored.brand(), food.brand())
+            && sameDecimal(stored.quantity(), candidate.quantity())
+            && Objects.equals(stored.unit(), calculated.unit())
+            && sameDecimal(stored.grams(), calculated.grams())
+            && sameDecimal(stored.milliliters(), calculated.milliliters())
+            && sameDecimal(stored.caloriesKcal(), calculated.calories())
+            && sameDecimal(stored.proteinGrams(), calculated.protein())
+            && sameDecimal(stored.carbohydrateGrams(), calculated.carbs())
+            && sameDecimal(stored.fatGrams(), calculated.fat())
+            && sameDecimal(stored.fiberGrams(), calculated.fiber())
+            && sameDecimal(stored.sodiumMg(), calculated.sodium())
+            && jsonEquals(stored.otherNutrients(), calculated.otherNutrients())
+            && new HashSet<>(stored.missingNutrients()).equals(
+                new HashSet<>(parseMissingNutrients(calculated.missingNutrientsJson())))
+            && Objects.equals(stored.sourceName(), food.sourceName())
+            && Objects.equals(stored.sourceVersion(), food.sourceVersion());
+    }
+
+    private boolean jsonEquals(String left, String right) {
+        if (left == null || right == null) {
+            return Objects.equals(left, right);
+        }
+        try {
+            return jsonMapper.readTree(left).equals(jsonMapper.readTree(right));
+        } catch (Exception exception) {
+            return false;
+        }
+    }
+
+    private static boolean sameDecimal(BigDecimal left, BigDecimal right) {
+        return left == right || (left != null && right != null && left.compareTo(right) == 0);
     }
 
     private void insertItems(UUID mealId, List<PreparedItem> items) {
