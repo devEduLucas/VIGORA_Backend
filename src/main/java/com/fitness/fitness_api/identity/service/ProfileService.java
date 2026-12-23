@@ -34,7 +34,8 @@ public class ProfileService {
  }
  @Transactional public Objective addObjective(UUID u,ObjectiveRequest r){
   if(r.endsOn()!=null&&r.endsOn().isBefore(r.startsOn()))throw ApiException.badRequest("INVALID_OBJECTIVE_PERIOD","A data final não pode anteceder a inicial.");
-  return repository.objectives(u).stream().filter(o->o.id().equals(repository.addObjective(u,r))).findFirst().orElseThrow();
+  UUID id=repository.addObjective(u,r);
+  return repository.objectives(u).stream().filter(o->o.id().equals(id)).findFirst().orElseThrow();
  }
  @Transactional(readOnly=true) public List<Objective> objectives(UUID u){return repository.objectives(u);}
  @Transactional public void objectiveStatus(UUID u,UUID id,ObjectiveStatusRequest r){if(!repository.objectiveStatus(u,id,r.status()))throw ApiException.notFound("OBJECTIVE_NOT_FOUND","Objetivo não encontrado.");}
