@@ -1,6 +1,9 @@
 package com.fitness.fitness_api.identity.exception;
 
 import com.fitness.fitness_api.shared.api.ApiException;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.EmailAlreadyRegisteredException;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidCredentialsException;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidPasswordException;
@@ -14,6 +17,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -72,6 +77,24 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> handleAccessDenied() {
         return problem(HttpStatus.FORBIDDEN,
             "Você não possui permissão para executar esta ação.", "ACCESS_DENIED");
+    }
+
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MethodArgumentTypeMismatchException.class,
+        MissingServletRequestParameterException.class,
+        ConstraintViolationException.class
+    })
+    ResponseEntity<ProblemDetail> handleMalformedRequest(Exception exception) {
+        return problem(HttpStatus.BAD_REQUEST,
+            "A requisição contém um campo, parâmetro ou formato inválido.", "INVALID_REQUEST");
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ProblemDetail> handleDataIntegrityConflict(DataIntegrityViolationException exception) {
+        return problem(HttpStatus.CONFLICT,
+            "A operação conflita com os dados existentes ou com uma regra de integridade.",
+            "DATA_INTEGRITY_CONFLICT");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

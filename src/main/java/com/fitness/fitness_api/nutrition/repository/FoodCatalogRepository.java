@@ -151,6 +151,72 @@ public class FoodCatalogRepository {
         return id;
     }
 
+
+    @Transactional
+    public boolean updatePrivate(UUID user, UUID foodId, CreateFoodRequest request) {
+        int changed = jdbc.update("""
+            UPDATE alimentos
+            SET nome = :name, marca = :brand, categoria = :category, preparacao = :preparation,
+                base_medida = :baseMeasure, densidade_g_ml = :density, atualizado_em = UTC_TIMESTAMP(6)
+            WHERE id = UUID_TO_BIN(:foodId)
+              AND proprietario_usuario_id = UUID_TO_BIN(:userId)
+              AND status = 'ATIVO' AND excluido_em IS NULL
+            """, new MapSqlParameterSource().addValue("foodId", foodId.toString())
+            .addValue("userId", user.toString()).addValue("name", request.name().trim())
+            .addValue("brand", request.brand()).addValue("category", request.category())
+            .addValue("preparation", request.preparation()).addValue("baseMeasure", request.baseMeasure())
+            .addValue("density", request.densityGramsPerMl()));
+
+        if (changed != 1) {
+            return false;
+        }
+
+        // Historical meal items retain their own immutable nutrient snapshots.
+        jdbc.update("DELETE FROM alimento_nutrientes WHERE alimento_id = UUID_TO_BIN(:id)",
+            Map.of("id", foodId.toString()));
+        jdbc.update("DELETE FROM porcoes_alimentos WHERE alimento_id = UUID_TO_BIN(:id)",
+            Map.of("id", foodId.toString()));
+
+        for (NutrientInput nutrient : request.nutrients()) {
+            UUID nutrientId = nutrientId(nutrient.code());
+            if (nutrientId == null) {
+                throw new IllegalArgumentException("Código de nutriente não cadastrado: " + nutrient.code());
+            }
+            jdbc.update("""
+                INSERT INTO alimento_nutrientes(alimento_id, nutriente_id, quantidade_por_100)
+                VALUES(UUID_TO_BIN(:foodId), UUID_TO_BIN(:nutrientId), :quantity)
+                """, new MapSqlParameterSource().addValue("foodId", foodId.toString())
+                .addValue("nutrientId", nutrientId.toString()).addValue("quantity", nutrient.quantityPer100()));
+        }
+
+        if (request.portions() != null) {
+            for (PortionInput portion : request.portions()) {
+                jdbc.update("""
+                    INSERT INTO porcoes_alimentos(id, alimento_id, nome, quantidade_referencia, unidade_referencia,
+                                                  equivalente_gramas, equivalente_ml, padrao)
+                    VALUES(UUID_TO_BIN(:id), UUID_TO_BIN(:foodId), :name, :quantity, :unit, :grams, :milliliters, :standard)
+                    """, new MapSqlParameterSource().addValue("id", UUID.randomUUID().toString())
+                    .addValue("foodId", foodId.toString()).addValue("name", portion.name().trim())
+                    .addValue("quantity", portion.referenceQuantity()).addValue("unit", portion.referenceUnit())
+                    .addValue("grams", portion.equivalentGrams()).addValue("milliliters", portion.equivalentMl())
+                    .addValue("standard", portion.standard()));
+            }
+        }
+        return true;
+    }
+
+    @Transactional
+    public boolean softDeletePrivate(UUID user, UUID foodId) {
+        return jdbc.update("""
+            UPDATE alimentos
+            SET status = 'INATIVO', excluido_em = UTC_TIMESTAMP(6), atualizado_em = UTC_TIMESTAMP(6)
+            WHERE id = UUID_TO_BIN(:foodId)
+              AND proprietario_usuario_id = UUID_TO_BIN(:userId)
+              AND status = 'ATIVO' AND excluido_em IS NULL
+            """, new MapSqlParameterSource().addValue("foodId", foodId.toString())
+            .addValue("userId", user.toString())) == 1;
+    }
+
     private UUID nutrientId(String code) {
         List<UUID> ids = jdbc.query("SELECT BIN_TO_UUID(id) FROM nutrientes WHERE codigo = :code",
             Map.of("code", code), (rs, row) -> UUID.fromString(rs.getString(1)));
