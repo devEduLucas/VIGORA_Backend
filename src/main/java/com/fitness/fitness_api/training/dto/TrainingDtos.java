@@ -91,7 +91,8 @@ public final class TrainingDtos {
                              Instant completedAt, String notes) {}
     public record SessionExercise(UUID id, UUID variationId, int order, String exerciseNameSnapshot,
                                   String variationNameSnapshot, String equipmentSnapshot, BigDecimal metSnapshot,
-                                  Instant startedAt, Instant finishedAt, String notes, List<SessionSet> sets) {}
+                                  Instant startedAt, Instant finishedAt, String notes,
+                                  List<PrescriptionInput> prescriptions, List<SessionSet> sets) {}
     public record SessionSummary(UUID id, String status, Instant startedAt, Instant finishedAt, String workoutName,
                                  String dayName, BigDecimal weightKgSnapshot, BigDecimal estimatedCalories) {}
     public record SessionDetail(UUID id, String status, Instant startedAt, Instant finishedAt, String timeZone,

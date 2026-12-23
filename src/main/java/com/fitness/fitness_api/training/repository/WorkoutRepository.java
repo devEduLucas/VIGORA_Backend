@@ -85,7 +85,7 @@ public class WorkoutRepository {
    new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString()))==1;
  }
  @Transactional public UUID createDay(UUID u,UUID workoutId,CreateDayRequest r){
-  if(!ownsWorkout(u,workoutId))return null;
+  if(!lockWorkout(u,workoutId))return null;
   Integer order=jdbc.queryForObject("SELECT COALESCE(MAX(ordem),0)+1 FROM dias_treino WHERE ficha_treino_id=UUID_TO_BIN(:id)",
    Map.of("id",workoutId.toString()),Integer.class);
   UUID id=UUID.randomUUID();
@@ -95,7 +95,7 @@ public class WorkoutRepository {
   return id;
  }
  @Transactional public UUID addExercise(UUID u,UUID dayId,AddWorkoutExerciseRequest r){
-  UUID workoutId=dayWorkoutId(u,dayId);
+  UUID workoutId=lockDay(u,dayId);
   if(workoutId==null)return null;
   if(!variationVisible(u,r.variationId()))return null;
   Integer order=jdbc.queryForObject("SELECT COALESCE(MAX(ordem),0)+1 FROM exercicios_treino WHERE dia_treino_id=UUID_TO_BIN(:id)",Map.of("id",dayId.toString()),Integer.class);
@@ -110,7 +110,7 @@ public class WorkoutRepository {
   return id;
  }
  @Transactional public boolean deleteDay(UUID u,UUID dayId){
-  UUID workout=dayWorkoutId(u,dayId);if(workout==null)return false;
+  UUID workout=lockDay(u,dayId);if(workout==null)return false;
   jdbc.update("DELETE FROM dias_treino WHERE id=UUID_TO_BIN(:id)",Map.of("id",dayId.toString()));
   jdbc.update("UPDATE fichas_treino SET versao=versao+1 WHERE id=UUID_TO_BIN(:id)",Map.of("id",workout.toString()));return true;
  }
@@ -118,12 +118,26 @@ public class WorkoutRepository {
   List<UUID> day=jdbc.query("""
    SELECT BIN_TO_UUID(d.id) FROM exercicios_treino et JOIN dias_treino d ON d.id=et.dia_treino_id
    JOIN fichas_treino w ON w.id=d.ficha_treino_id WHERE et.id=UUID_TO_BIN(:id) AND w.usuario_id=UUID_TO_BIN(:u) AND w.excluido_em IS NULL
+   FOR UPDATE
    """,new MapSqlParameterSource().addValue("id",exerciseId.toString()).addValue("u",u.toString()),(rs,n)->UUID.fromString(rs.getString(1)));
   if(day.isEmpty())return false;
   jdbc.update("DELETE FROM exercicios_treino WHERE id=UUID_TO_BIN(:id)",Map.of("id",exerciseId.toString()));
   jdbc.update("UPDATE fichas_treino w JOIN dias_treino d ON d.ficha_treino_id=w.id SET w.versao=w.versao+1 WHERE d.id=UUID_TO_BIN(:id)",Map.of("id",day.get(0).toString()));return true;
  }
  public boolean ownsWorkout(UUID u,UUID id){return !jdbc.query("SELECT 1 FROM fichas_treino WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL",new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString()),(rs,n)->rs.getInt(1)).isEmpty();}
+ private boolean lockWorkout(UUID u,UUID id){
+  return !jdbc.query("SELECT 1 FROM fichas_treino WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL FOR UPDATE",
+   new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString()),(rs,n)->rs.getInt(1)).isEmpty();
+ }
+ private UUID lockDay(UUID u,UUID dayId){
+  List<UUID> ids=jdbc.query("""
+   SELECT BIN_TO_UUID(w.id) FROM fichas_treino w JOIN dias_treino d ON d.ficha_treino_id=w.id
+   WHERE d.id=UUID_TO_BIN(:day) AND w.usuario_id=UUID_TO_BIN(:u) AND w.excluido_em IS NULL
+   FOR UPDATE
+   """,new MapSqlParameterSource().addValue("day",dayId.toString()).addValue("u",u.toString()),
+   (rs,n)->UUID.fromString(rs.getString(1)));
+  return ids.stream().findFirst().orElse(null);
+ }
  public UUID workoutIdForDay(UUID d,UUID u){ return dayWorkoutId(u,d); }
  public UUID workoutIdForExercise(UUID exerciseId,UUID userId){
   List<UUID> ids=jdbc.query("""

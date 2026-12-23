@@ -27,7 +27,8 @@ public class ProfileService {
   if(r.measuredAt().isAfter(Instant.now().plusSeconds(60)))throw ApiException.badRequest("INVALID_MEASURE_DATE","A data da medição não pode estar no futuro.");
   if(r.weightKg()==null&&r.bodyFatPercent()==null&&r.waistCm()==null&&r.hipCm()==null&&r.armCm()==null&&r.thighCm()==null)throw ApiException.badRequest("EMPTY_MEASURE","Informe ao menos uma medida corporal.");
   if(repository.profile(u)==null)throw ApiException.notFound("USER_NOT_FOUND","Usuário não encontrado.");
-  UUID id=repository.addMeasure(u,r);return repository.measures(u,1,0).stream().filter(m->m.id().equals(id)).findFirst().orElseThrow();
+  UUID id=repository.addMeasure(u,r);
+  return new Measure(id,r.measuredAt(),r.weightKg(),r.bodyFatPercent(),r.waistCm(),r.hipCm(),r.armCm(),r.thighCm(),r.notes());
  }
  @Transactional(readOnly=true) public Page<Measure> measures(UUID u,int page,int size){
   page(page,size);long total=repository.measureCount(u);return new Page<>(repository.measures(u,size,page*size),page,size,total,(int)Math.ceil((double)total/size));

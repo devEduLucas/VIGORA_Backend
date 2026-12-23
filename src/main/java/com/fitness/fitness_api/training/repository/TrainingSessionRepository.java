@@ -13,6 +13,11 @@ public class TrainingSessionRepository {
  private final NamedParameterJdbcTemplate jdbc;
  public TrainingSessionRepository(NamedParameterJdbcTemplate jdbc){this.jdbc=jdbc;}
 
+ public void lockUser(UUID userId){
+  List<Integer> rows=jdbc.query("SELECT 1 FROM usuarios WHERE id=UUID_TO_BIN(:u) AND status='ATIVO' FOR UPDATE",
+   Map.of("u",userId.toString()),(rs,n)->rs.getInt(1));
+  if(rows.isEmpty())throw new IllegalArgumentException("Usuário não está ativo.");
+ }
  public Optional<String> payloadHash(UUID userId,UUID sessionId){
   List<String> hashes=jdbc.query("SELECT payload_hash FROM sessoes_treino WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u)",
    new MapSqlParameterSource().addValue("id",sessionId.toString()).addValue("u",userId.toString()),(rs,n)->rs.getString(1));
@@ -40,7 +45,16 @@ public class TrainingSessionRepository {
     uuidOrNull(rs.getString("variation_id")),rs.getInt("ordem"),rs.getString("nome_exercicio_snapshot"),
     rs.getString("nome_variacao_snapshot"),rs.getString("equipamento_principal_snapshot"),rs.getBigDecimal("met_snapshot"),
     instant(rs.getTimestamp("iniciado_em")),instant(rs.getTimestamp("finalizado_em")),rs.getString("observacoes"),
-    sets(UUID.fromString(rs.getString("id")))));
+    sessionPrescriptions(UUID.fromString(rs.getString("id"))),sets(UUID.fromString(rs.getString("id")))));
+ }
+ private List<PrescriptionInput> sessionPrescriptions(UUID exerciseId){
+  return jdbc.query("""
+   SELECT ordem,repeticoes_min,repeticoes_max,carga_alvo_kg,descanso_segundos,duracao_segundos,distancia_m,rpe_alvo
+   FROM prescricoes_sessao WHERE exercicio_sessao_id=UUID_TO_BIN(:id) ORDER BY ordem
+   """,Map.of("id",exerciseId.toString()),(rs,n)->new PrescriptionInput(rs.getInt("ordem"),
+    (Integer)rs.getObject("repeticoes_min"),(Integer)rs.getObject("repeticoes_max"),rs.getBigDecimal("carga_alvo_kg"),
+    (Integer)rs.getObject("descanso_segundos"),(Integer)rs.getObject("duracao_segundos"),rs.getBigDecimal("distancia_m"),
+    rs.getBigDecimal("rpe_alvo"),null));
  }
  private List<SessionSet> sets(UUID exerciseId){
   return jdbc.query("""
@@ -83,6 +97,7 @@ public class TrainingSessionRepository {
   VariationSnapshot v=variationSnapshot(userId,e.variationId());
   if(v==null)throw new IllegalArgumentException("A variação informada não existe ou não pertence ao usuário.");
   if(e.workoutExerciseId()!=null){
+   if(session.workoutDayId()==null)throw new IllegalArgumentException("Um exercício prescrito só pode ser sincronizado quando a sessão referencia a ficha e o dia de origem.");
    boolean valid=!jdbc.query("""
     SELECT 1 FROM exercicios_treino et JOIN dias_treino d ON d.id=et.dia_treino_id
     JOIN fichas_treino w ON w.id=d.ficha_treino_id WHERE et.id=UUID_TO_BIN(:exercise)

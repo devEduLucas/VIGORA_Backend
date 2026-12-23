@@ -16,6 +16,7 @@ public class TrainingSessionService {
 
  @Transactional public SessionDetail sync(UUID userId,SessionSyncRequest request){
   validate(request);
+  try{repository.lockUser(userId);}catch(IllegalArgumentException ex){throw ApiException.notFound("USER_NOT_FOUND",ex.getMessage());}
   String hash=TrainingSessionRules.payloadHash(request.toString());
   Optional<String> existing=repository.payloadHash(userId,request.id());
   if(existing.isPresent()){
@@ -68,6 +69,8 @@ public class TrainingSessionService {
  private void validate(SessionSyncRequest r){
   try{ZoneId.of(r.timeZone());}catch(DateTimeException ex){throw ApiException.badRequest("INVALID_TIME_ZONE","Fuso horário inválido.");}
   if((r.workoutId()==null)!=(r.workoutDayId()==null))throw ApiException.badRequest("INVALID_WORKOUT_REFERENCE","Ficha e dia devem ser informados juntos.");
+  if(r.exercises().stream().anyMatch(e->e.workoutExerciseId()!=null)&&r.workoutDayId()==null)
+   throw ApiException.badRequest("INVALID_PLANNED_EXERCISE","Exercícios planejados exigem referência à ficha e ao dia de origem.");
   if(r.exercises().stream().map(SessionExerciseInput::id).distinct().count()!=r.exercises().size())
     throw ApiException.badRequest("DUPLICATE_SESSION_EXERCISE","IDs de exercícios devem ser únicos na sessão.");
   List<UUID> allSetIds=r.exercises().stream().flatMap(e->e.sets().stream()).map(SessionSetInput::id).toList();
