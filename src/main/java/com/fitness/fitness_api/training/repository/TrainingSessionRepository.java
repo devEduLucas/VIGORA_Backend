@@ -70,7 +70,7 @@ public class TrainingSessionRepository {
   jdbc.update("""
    INSERT INTO sessoes_treino(id,usuario_id,ficha_treino_id,dia_treino_id,nome_ficha_snapshot,nome_dia_snapshot,
    fuso_horario_snapshot,status,iniciada_em,observacoes,peso_kg_snapshot,payload_hash)
-   VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:u),:workout,:day,:workoutName,:dayName,:zone,'EM_ANDAMENTO',
+   VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:u),UUID_TO_BIN(:workout),UUID_TO_BIN(:day),:workoutName,:dayName,:zone,'EM_ANDAMENTO',
    :started,:notes,:weight,:hash)
    """,new MapSqlParameterSource().addValue("id",r.id().toString()).addValue("u",userId.toString())
    .addValue("workout",r.workoutId()==null?null:uuidBinary(r.workoutId())).addValue("day",r.workoutDayId()==null?null:uuidBinary(r.workoutDayId()))
@@ -97,7 +97,7 @@ public class TrainingSessionRepository {
    INSERT INTO exercicios_sessao(id,sessao_treino_id,exercicio_treino_id,variacao_exercicio_id,ordem,
    nome_exercicio_snapshot,nome_variacao_snapshot,equipamento_principal_snapshot,grupos_musculares_snapshot,
    instrucoes_snapshot,met_snapshot,iniciado_em,finalizado_em,observacoes)
-   VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:session),:planned,UUID_TO_BIN(:variation),:ordem,:exerciseName,:variationName,
+   VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:session),UUID_TO_BIN(:planned),UUID_TO_BIN(:variation),:ordem,:exerciseName,:variationName,
    :equipment,:muscles,:instructions,:met,:started,:finished,:notes)
    """,new MapSqlParameterSource().addValue("id",e.id().toString()).addValue("session",session.id().toString())
    .addValue("planned",e.workoutExerciseId()==null?null:uuidBinary(e.workoutExerciseId()))

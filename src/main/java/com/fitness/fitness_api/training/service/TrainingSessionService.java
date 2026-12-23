@@ -70,8 +70,9 @@ public class TrainingSessionService {
   if((r.workoutId()==null)!=(r.workoutDayId()==null))throw ApiException.badRequest("INVALID_WORKOUT_REFERENCE","Ficha e dia devem ser informados juntos.");
   if(r.exercises().stream().map(SessionExerciseInput::id).distinct().count()!=r.exercises().size())
     throw ApiException.badRequest("DUPLICATE_SESSION_EXERCISE","IDs de exercícios devem ser únicos na sessão.");
-  if(r.exercises().stream().anyMatch(e->e.sets().stream().map(SessionSetInput::id).distinct().count()!=e.sets().size()))
-    throw ApiException.badRequest("DUPLICATE_SESSION_SET","IDs de séries devem ser únicos no exercício.");
+  List<UUID> allSetIds=r.exercises().stream().flatMap(e->e.sets().stream()).map(SessionSetInput::id).toList();
+  if(allSetIds.stream().distinct().count()!=allSetIds.size())
+    throw ApiException.badRequest("DUPLICATE_SESSION_SET","IDs de séries devem ser únicos em toda a sessão.");
   if(r.exercises().stream().map(SessionExerciseInput::order).distinct().count()!=r.exercises().size())
     throw ApiException.badRequest("DUPLICATE_SESSION_EXERCISE_ORDER","A ordem dos exercícios deve ser única.");
   for(SessionExerciseInput e:r.exercises()){
