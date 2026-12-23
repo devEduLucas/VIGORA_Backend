@@ -81,6 +81,12 @@ public class SecurityConfiguration {
                 ).permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
+                .authenticationEntryPoint((request, response, exception) ->
+                    writeSecurityProblem(objectMapper, response, HttpStatus.UNAUTHORIZED,
+                        "Não autenticado", "Autenticação necessária para acessar este recurso."))
+                .accessDeniedHandler((request, response, exception) ->
+                    writeSecurityProblem(objectMapper, response, HttpStatus.FORBIDDEN,
+                        "Acesso negado", "Você não possui permissão para executar esta ação."))
                 .jwt(jwt -> jwt
                     .decoder(jwtDecoder)
                     .jwtAuthenticationConverter(jwtAuthenticationConverter)))
