@@ -1,6 +1,9 @@
 package com.fitness.fitness_api.nutrition.repository;
 
 import com.fitness.fitness_api.nutrition.dto.NutritionDtos.*;
+import com.fitness.fitness_api.nutrition.exception.GoalOwnerNotFoundException;
+import com.fitness.fitness_api.nutrition.exception.GoalPeriodOverlapException;
+import com.fitness.fitness_api.nutrition.exception.InvalidGoalPeriodException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
