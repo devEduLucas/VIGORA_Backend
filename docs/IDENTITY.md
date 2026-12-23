@@ -11,12 +11,16 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - Refresh tokens aleatórios opacos, armazenados como SHA-256; duração padrão 30 dias, rotação sob lock e revogação da família quando há reutilização de token revogado.
 - API stateless. Rotas privadas exigem `Authorization: Bearer <accessToken>`.
 - Falhas de login apresentam resposta genérica.
+- Login, cadastro e refresh aplicam rate limiting compartilhado via MySQL; os identificadores são armazenados como HMAC-SHA256, nunca como e-mail/IP em texto puro.
+- Limites padrão: login 60/IP e 5 por combinação conta+IP por janela de 15 minutos; cadastro 5/IP por hora; refresh 30/IP por 15 minutos.
+- Excesso de tentativas retorna HTTP 429, Problem Details e cabeçalho `Retry-After`. Buckets expirados são removidos periodicamente.
+- O IP remoto é usado por padrão. `X-Forwarded-For` é ignorado; só pode ser confiado com `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR=true` quando o proxy de borda sobrescreve esse cabeçalho e o backend não é acessível diretamente.
 - A role padrão no cadastro é USER. Códigos de permissão são carregados nas claims do JWT.
 - Respostas de domínio e validação usam Problem Details; erros inesperados não expõem SQL ou stack trace.
 
 ## Variáveis
 
-`JWT_SECRET` é obrigatório: Base64 com ao menos 32 bytes aleatórios. Gere com `openssl rand -base64 32`. Opcionalmente, `JWT_ISSUER` (padrão `vigora-backend`), `JWT_ACCESS_TOKEN_TTL` (padrão `PT15M`) e `JWT_REFRESH_TOKEN_TTL` (padrão `P30D`). Banco por `DB_URL`, `DB_USERNAME) e `DB_PASSWORD`.
+`JWT_SECRET` é obrigatório: Base64 com ao menos 32 bytes aleatórios. Gere com `openssl rand -base64 32`. Opcionalmente, `JWT_ISSUER` (padrão `vigora-backend`), `JWT_ACCESS_TOKEN_TTL` (padrão `PT15M`) e `JWT_REFRESH_TOKEN_TTL` (padrão `P30D`). Os limites podem ser ajustados por `AUTH_LOGIN_RATE_WINDOW`, `AUTH_LOGIN_LIMIT_PER_IP`, `AUTH_LOGIN_LIMIT_PER_ACCOUNT_IP`, `AUTH_REGISTER_RATE_WINDOW`, `AUTH_REGISTER_LIMIT_PER_IP`, `AUTH_REFRESH_RATE_WINDOW`, `AUTH_REFRESH_LIMIT_PER_IP`, `AUTH_RATE_LIMIT_RETENTION), `AUTH_RATE_LIMIT_CLEANUP_DELAY_MS` e `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR`. Banco por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` (`JWT_SECRET` também protege os fingerprints HMAC da limitação de tentativas).
 
 ## Endpoints
 
@@ -49,4 +53,4 @@ A exclusão exige a senha atual e remove sessão/ficha/variação/exercício par
 
 ## Limites antes da produção
 
-Não estão incluídos recuperação de senha, verificação de e-mail, login social, limitação de tentativas no próprio aplicativo, bloqueio progressivo de conta, MFA ou painel de administração de usuários. Configure rate limiting de borda e conclua revisão de privacidade/LGPD antes do cadastro público. Tokens já emitidos continuam válidos até a expiração curta do access token; clientes devem apagar tokens locais ao solicitar exclusão.
+Não estão incluídos recuperação de senha, verificação de e-mail, login social, MFA ou painel de administração de usuários. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Tokens já emitidos continuam válidos até a expiração curta do access token; clientes devem apagar tokens locais ao solicitar exclusão.
