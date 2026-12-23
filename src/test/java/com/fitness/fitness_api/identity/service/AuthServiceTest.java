@@ -100,6 +100,38 @@ class AuthServiceTest {
     }
 
     @Test
+    void loginIssuesTokensForValidCredentials() {
+        Usuario usuario = new Usuario();
+        usuario.setId(UUID.randomUUID());
+        usuario.setNomeCompleto("Eduardo Lucas");
+        usuario.setEmail("eduardo@example.com");
+
+        Papel userRole = new Papel();
+        userRole.setCodigo("USER");
+        Permissao permission = new Permissao();
+        permission.setCodigo("USER_READ_SELF");
+        userRole.setPermissoes(new LinkedHashSet<>(Set.of(permission)));
+        usuario.adicionarPapel(userRole);
+
+        when(authenticationManager.authenticate(any())).thenReturn(
+            org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                "eduardo@example.com", null, java.util.List.of()
+            )
+        );
+        when(usuarioRepository.findByEmailIgnoreCase("eduardo@example.com"))
+            .thenReturn(Optional.of(usuario));
+        when(refreshTokenService.issue(usuario)).thenReturn("rotated-refresh");
+        when(jwtTokenService.generateAccessToken(usuario)).thenReturn("access-token");
+        when(jwtTokenService.accessTokenExpiresInSeconds()).thenReturn(900L);
+
+        var response = authService.login(new LoginRequest("EDUARDO@example.com", "SenhaForte123!"));
+
+        assertEquals("access-token", response.accessToken());
+        assertEquals("rotated-refresh", response.refreshToken());
+        assertEquals("eduardo@example.com", response.usuario().email());
+    }
+
+    @Test
     void loginReturnsGenericFailureForInvalidCredentials() {
         when(authenticationManager.authenticate(any()))
             .thenThrow(new BadCredentialsException("user does not exist"));
