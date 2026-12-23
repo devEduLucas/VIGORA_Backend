@@ -38,13 +38,17 @@ public class NutritionService {
  @Transactional public Goal createGoal(UUID u,GoalRequest r){
   if(r.endsOn()!=null&&r.endsOn().isBefore(r.startsOn()))throw ApiException.badRequest("INVALID_GOAL_PERIOD","A data final da meta não pode anteceder a inicial.");
   if(r.caloriesKcal()==null&&r.proteinGrams()==null&&r.carbohydrateGrams()==null&&r.fatGrams()==null&&r.fiberGrams()==null)throw ApiException.badRequest("EMPTY_GOAL","Informe pelo menos um valor de meta.");
-  try{return goals.current(u,LocalDate.now()).filter(g->false).orElseGet(()->{UUID id=goals.create(u,r);return goals.current(u,r.startsOn()).filter(g->g.id().equals(id)).orElseThrow();});}
+  try{UUID id=goals.create(u,r);return goals.current(u,r.startsOn()).filter(g->g.id().equals(id)).orElseThrow();}
   catch(IllegalStateException ex){throw ApiException.conflict("GOAL_PERIOD_OVERLAP",ex.getMessage());}
  }
- @Transactional(readOnly=true) public Goal currentGoal(UUID u,LocalDate date){return goals.current(u,date).orElse(null);}
+ @Transactional(readOnly=true) public Goal currentGoal(UUID u,LocalDate date){
+  String zone=foods.userTimeZone(u);LocalDate effective=date==null?LocalDate.now(ZoneId.of(zone)):date;
+  return goals.current(u,effective).orElse(null);
+ }
  @Transactional(readOnly=true) public DailySummary daily(UUID u,LocalDate date){
-  String zone=foods.userTimeZone(u);ZoneId z=ZoneId.of(zone);Instant from=date.atStartOfDay(z).toInstant(),to=date.plusDays(1).atStartOfDay(z).toInstant();
-  DailyTotals t=meals.totals(u,from,to);return new DailySummary(date,zone,t.calories(),t.protein(),t.carbs(),t.fat(),t.fiber(),t.sodium(),currentGoal(u,date));
+  String zone=foods.userTimeZone(u);ZoneId z=ZoneId.of(zone);LocalDate effective=date==null?LocalDate.now(z):date;
+  Instant from=effective.atStartOfDay(z).toInstant(),to=effective.plusDays(1).atStartOfDay(z).toInstant();
+  DailyTotals t=meals.totals(u,from,to);return new DailySummary(effective,zone,t.calories(),t.protein(),t.carbs(),t.fat(),t.fiber(),t.sodium(),currentGoal(u,effective));
  }
  private void page(int p,int s){if(p<0||s<1||s>100)throw ApiException.badRequest("INVALID_PAGE","Parâmetros de paginação inválidos.");}
 }

@@ -30,7 +30,8 @@ public class NutritionController {
  @PostMapping("/goals") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasAuthority('NUTRITION_WRITE')")
  public Goal createGoal(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody GoalRequest r){return service.createGoal(UUID.fromString(jwt.getSubject()),r);}
  @GetMapping("/goals/current") @PreAuthorize("hasAuthority('NUTRITION_READ')")
- public Goal currentGoal(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="") String date){return service.currentGoal(UUID.fromString(jwt.getSubject()),date.isBlank()?LocalDate.now():LocalDate.parse(date));}
+ public Goal currentGoal(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="") String date){return service.currentGoal(UUID.fromString(jwt.getSubject()),parseDate(date));}
  @GetMapping("/summary/daily") @PreAuthorize("hasAuthority('NUTRITION_READ')")
- public DailySummary daily(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="") String date){return service.daily(UUID.fromString(jwt.getSubject()),date.isBlank()?LocalDate.now():LocalDate.parse(date));}
+ public DailySummary daily(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="") String date){return service.daily(UUID.fromString(jwt.getSubject()),parseDate(date));}
+ private LocalDate parseDate(String value){if(value==null||value.isBlank())return null;try{return LocalDate.parse(value);}catch(java.time.format.DateTimeParseException ex){throw com.fitness.fitness_api.shared.api.ApiException.badRequest("INVALID_DATE","A data deve utilizar o formato yyyy-MM-dd.");}}
 }

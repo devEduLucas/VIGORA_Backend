@@ -24,6 +24,13 @@ class NutritionCalculatorTest {
   assertEquals(new BigDecimal("200.000"),NutritionCalculator.calculate(food("G",new BigDecimal("1.0")),null,new BigDecimal("200"),"ML").grams());
   assertThrows(IllegalArgumentException.class,()->NutritionCalculator.calculate(food("G",null),null,new BigDecimal("200"),"ML"));
  }
+ @Test void convertsGramsToMlForMlBasedFoodWhenDensityExists(){
+  var result=NutritionCalculator.calculate(food("ML",new BigDecimal("0.8")),null,new BigDecimal("80"),"G");
+  assertEquals(new BigDecimal("100.000"),result.milliliters());
+ }
+ @Test void rejectsNonPositiveQuantity(){
+  assertThrows(IllegalArgumentException.class,()->NutritionCalculator.calculate(food("G",null),null,BigDecimal.ZERO,"G"));
+ }
  @Test void scalesFoodSpecificServingEquivalence(){
   FoodPortion portion=new FoodPortion(java.util.UUID.randomUUID(),"Cup",new BigDecimal("1"),"XICARA",new BigDecimal("160"),null,true);
   var result=NutritionCalculator.calculate(food("G",null),portion,new BigDecimal("0.5"),null);
