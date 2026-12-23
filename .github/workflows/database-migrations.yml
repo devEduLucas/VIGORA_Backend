@@ -2,9 +2,6 @@ name: Database migrations
 
 on:
   pull_request:
-    paths:
-      - 'src/main/resources/db/migration/**'
-      - '.github/workflows/database-migrations.yml'
   push:
     branches: [main]
     paths:
@@ -57,8 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t migrations < <(find src/main/resources/db/migration -maxdepth 1 -type f -name 'V*.sql' -print | sort -V)
-          for migration in "${migrations[@]}"; do
-            echo "Applying ${migration}"
+          for migration in "\${migrations[@]}"; do
+            echo "Applying \${migration}"
             mysql \
               --protocol=TCP \
               --host=127.0.0.1 \
@@ -73,24 +70,24 @@ jobs:
           set -euo pipefail
           mysql_cmd=(mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" --batch --skip-column-names "$MYSQL_DATABASE" -e)
 
-          table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE';")"
-          exercise_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM exercicios;")"
-          variation_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacoes_exercicios;")"
-          muscle_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM grupos_musculares;")"
-          equipment_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM equipamentos;")"
-          nutrient_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM nutrientes;")"
-          food_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimentos WHERE proprietario_usuario_id IS NULL AND fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001');")"
-          taco_portion_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM porcoes_alimentos p JOIN alimentos a ON a.id = p.alimento_id WHERE a.fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001') AND p.padrao = TRUE AND p.equivalente_gramas = 100 AND p.unidade_referencia = 'G';")"
-          food_nutrient_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimento_nutrientes an JOIN alimentos a ON a.id = an.alimento_id WHERE a.fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001');")"
-          missing_energy_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimentos a WHERE a.fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001') AND NOT EXISTS (SELECT 1 FROM alimento_nutrientes an JOIN nutrientes n ON n.id = an.nutriente_id WHERE an.alimento_id = a.id AND n.codigo = 'ENERGY_KCAL');")"
-          negative_carbs_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimento_nutrientes an JOIN nutrientes n ON n.id = an.nutriente_id WHERE n.codigo = 'CARBOHYDRATE_G' AND an.quantidade_por_100 < 0;")"
-          trace_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimento_nutrientes an WHERE an.quantidade_por_100 = 0.000010;")"
-          role_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papeis;")"
-          source_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM fontes_nutricionais WHERE codigo = 'TACO';")"
-          accessory_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacao_equipamentos_auxiliares;")"
-          permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM permissoes;")"
-          role_permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papel_permissoes;")"
-          password_reset_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'password_reset_tokens';")"
+          table_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE';")"
+          exercise_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM exercicios;")"
+          variation_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacoes_exercicios;")"
+          muscle_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM grupos_musculares;")"
+          equipment_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM equipamentos;")"
+          nutrient_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM nutrientes;")"
+          food_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimentos WHERE proprietario_usuario_id IS NULL AND fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001');")"
+          taco_portion_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM porcoes_alimentos p JOIN alimentos a ON a.id = p.alimento_id WHERE a.fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001') AND p.padrao = TRUE AND p.equivalente_gramas = 100 AND p.unidade_referencia = 'G';")"
+          food_nutrient_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimento_nutrientes an JOIN alimentos a ON a.id = an.alimento_id WHERE a.fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001');")"
+          missing_energy_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimentos a WHERE a.fonte_nutricional_id = UUID_TO_BIN('20000000-0000-4000-8000-000000000001') AND NOT EXISTS (SELECT 1 FROM alimento_nutrientes an JOIN nutrientes n ON n.id = an.nutriente_id WHERE an.alimento_id = a.id AND n.codigo = 'ENERGY_KCAL');")"
+          negative_carbs_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimento_nutrientes an JOIN nutrientes n ON n.id = an.nutriente_id WHERE n.codigo = 'CARBOHYDRATE_G' AND an.quantidade_por_100 < 0;")"
+          trace_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM alimento_nutrientes an WHERE an.quantidade_por_100 = 0.000010;")"
+          role_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM papeis;")"
+          source_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM fontes_nutricionais WHERE codigo = 'TACO';")"
+          accessory_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacao_equipamentos_auxiliares;")"
+          permission_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM permissoes;")"
+          role_permission_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM papel_permissoes;")"
+          password_reset_table_count="$("\${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'password_reset_tokens';")"
 
           test "$table_count" -eq 38
           test "$exercise_count" -eq 20
