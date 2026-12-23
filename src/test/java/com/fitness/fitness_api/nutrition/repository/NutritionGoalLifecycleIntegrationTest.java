@@ -2,6 +2,8 @@ package com.fitness.fitness_api.nutrition.repository;
 
 import com.fitness.fitness_api.nutrition.dto.NutritionDtos.Goal;
 import com.fitness.fitness_api.nutrition.dto.NutritionDtos.GoalRequest;
+import com.fitness.fitness_api.nutrition.exception.GoalPeriodOverlapException;
+import com.fitness.fitness_api.nutrition.exception.InvalidGoalPeriodException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,7 +43,7 @@ class NutritionGoalLifecycleIntegrationTest {
 
         UUID secondId = goals.create(owner,
             request("2300", LocalDate.of(2027, 1, 1), null));
-        assertThrows(IllegalStateException.class, () ->
+        assertThrows(GoalPeriodOverlapException.class, () ->
             goals.update(owner, firstId,
                 request("1900", LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 2))));
 
@@ -52,7 +54,7 @@ class NutritionGoalLifecycleIntegrationTest {
         assertEquals(secondId, goals.current(owner, LocalDate.of(2027, 1, 1)).orElseThrow().id());
 
         assertFalse(goals.close(other, firstId, LocalDate.of(2026, 12, 20)));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(InvalidGoalPeriodException.class,
             () -> goals.close(owner, secondId, LocalDate.of(2026, 12, 31)));
     }
 

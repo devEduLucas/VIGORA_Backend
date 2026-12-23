@@ -1,6 +1,9 @@
 package com.fitness.fitness_api.nutrition.service;
 
 import com.fitness.fitness_api.shared.api.ApiException;
+import com.fitness.fitness_api.nutrition.exception.GoalOwnerNotFoundException;
+import com.fitness.fitness_api.nutrition.exception.GoalPeriodOverlapException;
+import com.fitness.fitness_api.nutrition.exception.InvalidGoalPeriodException;
 import com.fitness.fitness_api.nutrition.dto.NutritionDtos.*;
 import com.fitness.fitness_api.nutrition.repository.*;
 import com.fitness.fitness_api.nutrition.repository.MealRepository.*;
@@ -138,8 +141,10 @@ public class NutritionService {
         try {
             UUID id = goals.create(userId, request);
             return goals.find(userId, id).orElseThrow();
-        } catch (IllegalStateException exception) {
+        } catch (GoalPeriodOverlapException exception) {
             throw ApiException.conflict("GOAL_PERIOD_OVERLAP", exception.getMessage());
+        } catch (GoalOwnerNotFoundException exception) {
+            throw ApiException.notFound("USER_NOT_FOUND", "Usuário não encontrado.");
         }
     }
 
@@ -151,8 +156,10 @@ public class NutritionService {
                 throw ApiException.notFound("GOAL_NOT_FOUND", "Meta nutricional não encontrada.");
             }
             return goals.find(userId, goalId).orElseThrow();
-        } catch (IllegalStateException exception) {
+        } catch (GoalPeriodOverlapException exception) {
             throw ApiException.conflict("GOAL_PERIOD_OVERLAP", exception.getMessage());
+        } catch (GoalOwnerNotFoundException exception) {
+            throw ApiException.notFound("USER_NOT_FOUND", "Usuário não encontrado.");
         }
     }
 
@@ -170,10 +177,12 @@ public class NutritionService {
                     "Não foi possível encerrar a meta com o período informado.");
             }
             return goals.find(userId, goalId).orElseThrow();
-        } catch (IllegalStateException exception) {
+        } catch (GoalPeriodOverlapException exception) {
             throw ApiException.conflict("GOAL_PERIOD_OVERLAP", exception.getMessage());
-        } catch (IllegalArgumentException exception) {
+        } catch (InvalidGoalPeriodException exception) {
             throw ApiException.badRequest("INVALID_GOAL_PERIOD", exception.getMessage());
+        } catch (GoalOwnerNotFoundException exception) {
+            throw ApiException.notFound("USER_NOT_FOUND", "Usuário não encontrado.");
         }
     }
 

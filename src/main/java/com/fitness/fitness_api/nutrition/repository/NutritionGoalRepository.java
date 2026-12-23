@@ -25,7 +25,7 @@ public class NutritionGoalRepository {
     public UUID create(UUID userId, GoalRequest request) {
         lockUser(userId);
         if (hasOverlap(userId, null, request.startsOn(), request.endsOn())) {
-            throw new IllegalStateException(
+            throw new GoalPeriodOverlapException(
                 "Já existe uma meta nutricional com período de vigência sobreposto.");
         }
 
@@ -51,7 +51,7 @@ public class NutritionGoalRepository {
             return false;
         }
         if (hasOverlap(userId, goalId, request.startsOn(), request.endsOn())) {
-            throw new IllegalStateException(
+            throw new GoalPeriodOverlapException(
                 "A atualização sobrepõe o período de vigência de outra meta nutricional.");
         }
 
@@ -83,11 +83,11 @@ public class NutritionGoalRepository {
 
         Goal goal = current.orElseThrow();
         if (endsOn.isBefore(goal.startsOn())) {
-            throw new IllegalArgumentException(
+            throw new InvalidGoalPeriodException(
                 "A data de encerramento não pode anteceder o início da meta.");
         }
         if (hasOverlap(userId, goalId, goal.startsOn(), endsOn)) {
-            throw new IllegalStateException(
+            throw new GoalPeriodOverlapException(
                 "O encerramento solicitado sobrepõe o período de outra meta nutricional.");
         }
 
@@ -170,7 +170,7 @@ public class NutritionGoalRepository {
             SELECT 1 FROM usuarios WHERE id=UUID_TO_BIN(:userId) FOR UPDATE
             """, Map.of("userId", userId.toString()), (rs, row) -> rs.getInt(1));
         if (users.isEmpty()) {
-            throw new IllegalArgumentException("Usuário não encontrado.");
+            throw new GoalOwnerNotFoundException("Usuário não encontrado.");
         }
     }
 

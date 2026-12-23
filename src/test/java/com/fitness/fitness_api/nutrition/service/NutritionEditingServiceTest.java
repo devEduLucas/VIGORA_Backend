@@ -4,6 +4,7 @@ import com.fitness.fitness_api.nutrition.dto.NutritionDtos.*;
 import com.fitness.fitness_api.nutrition.repository.FoodCatalogRepository;
 import com.fitness.fitness_api.nutrition.repository.MealRepository;
 import com.fitness.fitness_api.nutrition.repository.NutritionGoalRepository;
+import com.fitness.fitness_api.nutrition.exception.GoalPeriodOverlapException;
 import com.fitness.fitness_api.shared.api.ApiException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,7 +58,7 @@ class NutritionEditingServiceTest {
         UUID user = UUID.randomUUID();
         UUID goalId = UUID.randomUUID();
         when(goals.update(user, goalId, validGoal())).thenThrow(
-            new IllegalStateException("overlap"));
+            new GoalPeriodOverlapException("overlap"));
 
         ApiException exception = assertThrows(ApiException.class,
             () -> service.updateGoal(user, goalId, validGoal()));
