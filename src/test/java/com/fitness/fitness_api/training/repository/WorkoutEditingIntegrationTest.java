@@ -96,6 +96,52 @@ class WorkoutEditingIntegrationTest {
 
     @Test
     @Transactional
+    void repeatedIdenticalPutRequestsPreserveWorkoutVersionAndPrescriptionIdentity() {
+        UUID owner = createUser("workout-idempotency-owner");
+        UUID variationId = UUID.fromString(jdbc.queryForObject("""
+            SELECT BIN_TO_UUID(id) FROM variacoes_exercicios
+            WHERE proprietario_usuario_id IS NULL AND status='ATIVO' AND excluido_em IS NULL
+            ORDER BY nome LIMIT 1
+            """, String.class));
+
+        UUID workoutId = workouts.create(owner,
+            new CreateWorkoutRequest("Stable workout", "Stable description"));
+        UUID dayId = workouts.createDay(owner, workoutId,
+            new CreateDayRequest("Stable day", "Stable day notes"));
+        UUID exerciseId = workouts.addExercise(owner, dayId,
+            new AddWorkoutExerciseRequest(
+                variationId, 90, "Initial exercise",
+                List.of(new PrescriptionInput(1, 8, 10, new BigDecimal("25.00"), 90,
+                    null, null, new BigDecimal("7.0"), null))
+            ));
+
+        int originalVersion = workouts.find(owner, workoutId).orElseThrow().version();
+        List<UUID> originalPrescriptionIds = prescriptionIds(exerciseId);
+
+        assertTrue(workouts.update(owner, workoutId,
+            new UpdateWorkoutRequest("Stable workout", "Stable description", true)));
+        assertEquals(workoutId, workouts.updateDay(owner, dayId,
+            new UpdateDayRequest("Stable day", "Stable day notes")));
+        assertTrue(workouts.reorderDays(owner, workoutId, List.of(dayId)));
+
+        // Numerically equal decimal values with different scales must also be treated as unchanged.
+        UpdateWorkoutExerciseRequest unchangedExercise = new UpdateWorkoutExerciseRequest(
+            variationId, 90, "Initial exercise",
+            List.of(new PrescriptionInput(1, 8, 10, new BigDecimal("25.0000"), 90,
+                null, null, new BigDecimal("7.000"), null))
+        );
+        assertEquals(workoutId, workouts.updateWorkoutExercise(owner, exerciseId, unchangedExercise));
+        assertTrue(workouts.reorderExercises(owner, dayId, List.of(exerciseId)));
+
+        WorkoutDetail after = workouts.find(owner, workoutId).orElseThrow();
+        assertEquals(originalVersion, after.version());
+        assertEquals(originalPrescriptionIds, prescriptionIds(exerciseId));
+        assertEquals(1, after.days().size());
+        assertEquals(1, after.days().getFirst().exercises().size());
+    }
+
+    @Test
+    @Transactional
     void editingAWorkoutDoesNotRewriteSnapshotsOfAnExistingSession() {
         UUID owner = createUser("workout-snapshot-owner");
         List<UUID> variations = jdbc.query("""
@@ -175,6 +221,13 @@ class WorkoutEditingIntegrationTest {
             WHERE id=UUID_TO_BIN(?) AND exercicio_treino_id=UUID_TO_BIN(?)
             """, Integer.class, sessionExerciseId.toString(), plannedExerciseId.toString());
         assertEquals(1, plannedReferenceCount);
+    }
+
+    private List<UUID> prescriptionIds(UUID exerciseId) {
+        return jdbc.query("""
+            SELECT BIN_TO_UUID(id) FROM prescricoes_series
+            WHERE exercicio_treino_id=UUID_TO_BIN(?) ORDER BY ordem
+            """, (rs, row) -> UUID.fromString(rs.getString(1)), exerciseId.toString());
     }
 
     private UUID createUser(String prefix) {
