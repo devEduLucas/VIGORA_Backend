@@ -49,6 +49,6 @@ Uma execução verde comprova o código e o schema testados no commit, mas não 
 - Para operações concorrentes, execute em transações separadas a disputa por sessão ativa e por períodos de metas; somente uma operação incompatível pode confirmar.
 - Para exportação/exclusão de conta, valide dados dependentes em múltiplos módulos, a manutenção do registro operacional de exclusão e a ausência de hashes/senhas/tokens no export.
 - Após excluir uma conta, reutilize um access JWT ainda dentro do TTL e confirme que leitura e escrita de perfil retornam 404 sem inserir dados órfãos. Escritas de perfil devem bloquear a linha do usuário ativo antes de gravar, para serializar com a exclusão.
-- Para PUT idempotente, repita o mesmo payload e a mesma ordenação completa; confirme que a versão permanece estável e que as identidades das prescrições existentes não são substituídas.
+- Para PUT idempotente, repita o mesmo payload e a mesma ordenação completa; confirme que a versão permanece estável e que as identidades das prescrições, itens de refeição e porções de alimento existentes não são substituídas.
 - Não use mocks para tentar provar constraints, locks, isolamento entre usuários ou semântica de MySQL.
 - Não deixe dados de teste ou credenciais reais versionados; as fixtures devem ser sintéticas.
