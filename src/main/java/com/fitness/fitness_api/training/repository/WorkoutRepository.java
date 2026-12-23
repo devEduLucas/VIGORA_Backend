@@ -86,6 +86,9 @@ public class WorkoutRepository {
  }
  @Transactional public UUID createDay(UUID u,UUID workoutId,CreateDayRequest r){
   if(!lockWorkout(u,workoutId))return null;
+  Integer dayCount=jdbc.queryForObject("SELECT COUNT(*) FROM dias_treino WHERE ficha_treino_id=UUID_TO_BIN(:id)",
+   Map.of("id",workoutId.toString()),Integer.class);
+  if(dayCount!=null&&dayCount>=100)throw new IllegalStateException("Workout day limit reached.");
   Integer order=jdbc.queryForObject("SELECT COALESCE(MAX(ordem),0)+1 FROM dias_treino WHERE ficha_treino_id=UUID_TO_BIN(:id)",
    Map.of("id",workoutId.toString()),Integer.class);
   UUID id=UUID.randomUUID();
@@ -98,6 +101,8 @@ public class WorkoutRepository {
   UUID workoutId=lockDay(u,dayId);
   if(workoutId==null)return null;
   if(!variationVisible(u,r.variationId()))return null;
+  Integer exerciseCount=jdbc.queryForObject("SELECT COUNT(*) FROM exercicios_treino WHERE dia_treino_id=UUID_TO_BIN(:id)",Map.of("id",dayId.toString()),Integer.class);
+  if(exerciseCount!=null&&exerciseCount>=100)throw new IllegalStateException("Workout exercise limit reached.");
   Integer order=jdbc.queryForObject("SELECT COALESCE(MAX(ordem),0)+1 FROM exercicios_treino WHERE dia_treino_id=UUID_TO_BIN(:id)",Map.of("id",dayId.toString()),Integer.class);
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO exercicios_treino(id,dia_treino_id,variacao_exercicio_id,ordem,descanso_padrao_segundos,observacoes) VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:day),UUID_TO_BIN(:variation),:o,:rest,:notes)",
@@ -158,6 +163,154 @@ public class WorkoutRepository {
   WHERE v.id=UUID_TO_BIN(:id) AND v.status='ATIVO' AND v.excluido_em IS NULL AND e.status='ATIVO' AND e.excluido_em IS NULL
   AND (v.proprietario_usuario_id IS NULL OR v.proprietario_usuario_id=UUID_TO_BIN(:u))
   AND (e.proprietario_usuario_id IS NULL OR e.proprietario_usuario_id=UUID_TO_BIN(:u))
+  FOR UPDATE
   """,new MapSqlParameterSource().addValue("id",v.toString()).addValue("u",u.toString()),(rs,n)->rs.getInt(1)).isEmpty();}
  private static Instant instant(Timestamp t){return t==null?null:t.toInstant();}
+
+ @Transactional
+ public UUID updateDay(UUID userId, UUID dayId, UpdateDayRequest request) {
+  UUID workoutId = lockDay(userId, dayId);
+  if (workoutId == null) return null;
+  jdbc.update("""
+   UPDATE dias_treino SET nome=:name, observacoes=:notes, atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:dayId)
+   """, new MapSqlParameterSource()
+   .addValue("name", request.name().trim())
+   .addValue("notes", request.notes())
+   .addValue("dayId", dayId.toString()));
+  incrementWorkoutVersion(workoutId);
+  return workoutId;
+ }
+
+ @Transactional
+ public boolean reorderDays(UUID userId, UUID workoutId, List<UUID> orderedIds) {
+  if (!lockWorkout(userId, workoutId)) return false;
+  List<UUID> currentIds = jdbc.query("""
+   SELECT BIN_TO_UUID(id) FROM dias_treino
+   WHERE ficha_treino_id=UUID_TO_BIN(:workoutId) ORDER BY ordem
+   """, Map.of("workoutId", workoutId.toString()),
+   (rs, row) -> UUID.fromString(rs.getString(1)));
+  if (!sameMembers(currentIds, orderedIds) || currentIds.size() > 100) return false;
+  if (orderedIds.isEmpty()) return true;
+  jdbc.update("""
+   UPDATE dias_treino SET ordem=ordem+10000
+   WHERE ficha_treino_id=UUID_TO_BIN(:workoutId)
+   """, Map.of("workoutId", workoutId.toString()));
+  for (int index = 0; index < orderedIds.size(); index++) {
+   jdbc.update("""
+    UPDATE dias_treino SET ordem=:order, atualizado_em=UTC_TIMESTAMP(6)
+    WHERE id=UUID_TO_BIN(:dayId) AND ficha_treino_id=UUID_TO_BIN(:workoutId)
+    """, new MapSqlParameterSource()
+    .addValue("order", index + 1)
+    .addValue("dayId", orderedIds.get(index).toString())
+    .addValue("workoutId", workoutId.toString()));
+  }
+  incrementWorkoutVersion(workoutId);
+  return true;
+ }
+
+ @Transactional
+ public UUID updateWorkoutExercise(UUID userId, UUID exerciseId, UpdateWorkoutExerciseRequest request) {
+  List<UUID> workoutIds = jdbc.query("""
+   SELECT BIN_TO_UUID(w.id)
+   FROM exercicios_treino et
+   JOIN dias_treino d ON d.id=et.dia_treino_id
+   JOIN fichas_treino w ON w.id=d.ficha_treino_id
+   WHERE et.id=UUID_TO_BIN(:exerciseId)
+     AND w.usuario_id=UUID_TO_BIN(:userId)
+     AND w.excluido_em IS NULL
+   FOR UPDATE
+   """, new MapSqlParameterSource()
+   .addValue("exerciseId", exerciseId.toString())
+   .addValue("userId", userId.toString()),
+   (rs, row) -> UUID.fromString(rs.getString(1)));
+  if (workoutIds.isEmpty()) return null;
+  UUID workoutId = workoutIds.getFirst();
+  if (!variationVisible(userId, request.variationId())) return null;
+
+  jdbc.update("""
+   UPDATE exercicios_treino
+   SET variacao_exercicio_id=UUID_TO_BIN(:variationId),
+       descanso_padrao_segundos=:defaultRest,
+       observacoes=:notes
+   WHERE id=UUID_TO_BIN(:exerciseId)
+   """, new MapSqlParameterSource()
+   .addValue("variationId", request.variationId().toString())
+   .addValue("defaultRest", request.defaultRestSeconds())
+   .addValue("notes", request.notes())
+   .addValue("exerciseId", exerciseId.toString()));
+
+  jdbc.update("DELETE FROM prescricoes_series WHERE exercicio_treino_id=UUID_TO_BIN(:id)",
+   Map.of("id", exerciseId.toString()));
+  insertPrescriptions(exerciseId, request.prescriptions());
+  incrementWorkoutVersion(workoutId);
+  return workoutId;
+ }
+
+ @Transactional
+ public boolean reorderExercises(UUID userId, UUID dayId, List<UUID> orderedIds) {
+  UUID workoutId = lockDay(userId, dayId);
+  if (workoutId == null) return false;
+  List<UUID> currentIds = jdbc.query("""
+   SELECT BIN_TO_UUID(id) FROM exercicios_treino
+   WHERE dia_treino_id=UUID_TO_BIN(:dayId) ORDER BY ordem
+   """, Map.of("dayId", dayId.toString()),
+   (rs, row) -> UUID.fromString(rs.getString(1)));
+  if (!sameMembers(currentIds, orderedIds) || currentIds.size() > 100) return false;
+  if (orderedIds.isEmpty()) return true;
+  jdbc.update("""
+   UPDATE exercicios_treino SET ordem=ordem+10000
+   WHERE dia_treino_id=UUID_TO_BIN(:dayId)
+   """, Map.of("dayId", dayId.toString()));
+  for (int index = 0; index < orderedIds.size(); index++) {
+   jdbc.update("""
+    UPDATE exercicios_treino SET ordem=:order
+    WHERE id=UUID_TO_BIN(:exerciseId) AND dia_treino_id=UUID_TO_BIN(:dayId)
+    """, new MapSqlParameterSource()
+    .addValue("order", index + 1)
+    .addValue("exerciseId", orderedIds.get(index).toString())
+    .addValue("dayId", dayId.toString()));
+  }
+  incrementWorkoutVersion(workoutId);
+  return true;
+ }
+
+ private void insertPrescriptions(UUID exerciseId, List<PrescriptionInput> prescriptions) {
+  for (PrescriptionInput prescription : prescriptions) {
+   jdbc.update("""
+    INSERT INTO prescricoes_series(
+      id, exercicio_treino_id, ordem, repeticoes_min, repeticoes_max, carga_alvo_kg,
+      descanso_segundos, duracao_segundos, distancia_m, rpe_alvo, observacoes
+    )
+    VALUES(
+      UUID_TO_BIN(:id), UUID_TO_BIN(:exerciseId), :order, :repsMin, :repsMax, :load,
+      :rest, :duration, :distance, :rpe, :notes
+    )
+    """, new MapSqlParameterSource()
+    .addValue("id", UUID.randomUUID().toString())
+    .addValue("exerciseId", exerciseId.toString())
+    .addValue("order", prescription.order())
+    .addValue("repsMin", prescription.repsMin())
+    .addValue("repsMax", prescription.repsMax())
+    .addValue("load", prescription.targetLoadKg())
+    .addValue("rest", prescription.restSeconds())
+    .addValue("duration", prescription.durationSeconds())
+    .addValue("distance", prescription.distanceMeters())
+    .addValue("rpe", prescription.targetRpe())
+    .addValue("notes", prescription.notes()));
+  }
+ }
+
+ private void incrementWorkoutVersion(UUID workoutId) {
+  jdbc.update("""
+   UPDATE fichas_treino SET versao=versao+1, atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:id)
+   """, Map.of("id", workoutId.toString()));
+ }
+
+ private boolean sameMembers(List<UUID> current, List<UUID> requested) {
+  if (requested == null || current.size() != requested.size()) return false;
+  if (new HashSet<>(requested).size() != requested.size()) return false;
+  return new HashSet<>(current).equals(new HashSet<>(requested));
+ }
 }
