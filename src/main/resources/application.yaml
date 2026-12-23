@@ -33,3 +33,16 @@ security:
     issuer: ${JWT_ISSUER:vigora-backend}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}
+
+  rate-limit:
+    login-window: ${AUTH_LOGIN_RATE_WINDOW:PT15M}
+    login-per-ip: ${AUTH_LOGIN_LIMIT_PER_IP:60}
+    login-per-account-ip: ${AUTH_LOGIN_LIMIT_PER_ACCOUNT_IP:5}
+    registration-window: ${AUTH_REGISTER_RATE_WINDOW:PT1H}
+    registration-per-ip: ${AUTH_REGISTER_LIMIT_PER_IP:5}
+    refresh-window: ${AUTH_REFRESH_RATE_WINDOW:PT15M}
+    refresh-per-ip: ${AUTH_REFRESH_LIMIT_PER_IP:30}
+    cleanup-retention: ${AUTH_RATE_LIMIT_RETENTION:PT24H}
+    cleanup-delay-ms: ${AUTH_RATE_LIMIT_CLEANUP_DELAY_MS:3600000}
+    # Enable only when the reverse proxy overwrites X-Forwarded-For and direct app access is blocked.
+    trust-forwarded-for: ${AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR:false}

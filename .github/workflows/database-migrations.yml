@@ -92,7 +92,7 @@ jobs:
           permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM permissoes;")"
           role_permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papel_permissoes;")"
 
-          test "$table_count" -eq 37
+          test "$table_count" -eq 38
           test "$exercise_count" -eq 20
           test "$variation_count" -eq 38
           test "$muscle_count" -eq 16
@@ -107,6 +107,8 @@ jobs:
           test "$role_count" -eq 2
           test "$source_count" -eq 1
           test "$accessory_count" -eq 12
+          rate_limit_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'auth_rate_limit_buckets';")"
+          test "$rate_limit_table_count" -eq 1
           test "$permission_count" -eq 13
           test "$role_permission_count" -eq 23
 
