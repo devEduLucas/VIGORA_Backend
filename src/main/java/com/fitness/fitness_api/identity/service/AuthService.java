@@ -74,6 +74,11 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
 
+        // BCrypt only processes the first 72 UTF-8 bytes; reject longer input instead of truncating it.
+        if (request.senha().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new InvalidCredentialsException();
+        }
+
         try {
             authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(email, request.senha())
