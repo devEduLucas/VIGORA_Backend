@@ -17,9 +17,6 @@ public class NutritionService {
  @Transactional(readOnly=true) public FoodDetail getFood(UUID u,UUID id){return foods.find(u,id).orElseThrow(()->ApiException.notFound("FOOD_NOT_FOUND","Alimento não encontrado."));}
  @Transactional public FoodDetail createFood(UUID u,CreateFoodRequest r){
   if(r.nutrients().stream().map(NutrientInput::code).distinct().count()!=r.nutrients().size())throw ApiException.badRequest("DUPLICATE_NUTRIENT","Cada nutriente deve aparecer uma única vez.");
-  Set<String> required=Set.of("ENERGY_KCAL","PROTEIN_G","CARBOHYDRATE_G","TOTAL_FAT_G","FIBER_G");
-  Set<String> supplied=new HashSet<>();r.nutrients().forEach(n->supplied.add(n.code()));
-  if(!supplied.containsAll(required))throw ApiException.badRequest("MISSING_REQUIRED_NUTRIENTS","Informe energia, proteínas, carboidratos, gorduras totais e fibras por 100 g/ml.");
   if(r.portions()!=null&&r.portions().stream().filter(PortionInput::standard).count()>1)throw ApiException.badRequest("MULTIPLE_DEFAULT_PORTIONS","Defina no máximo uma porção padrão.");
   if(r.portions()!=null&&r.portions().stream().anyMatch(p->p.equivalentGrams()==null&&p.equivalentMl()==null))throw ApiException.badRequest("INVALID_PORTION","Cada porção deve possuir equivalência em gramas ou mililitros.");
   try{UUID id=foods.createPrivate(u,r);return getFood(u,id);}catch(DataIntegrityViolationException ex){throw ApiException.badRequest("INVALID_FOOD_DATA","Não foi possível cadastrar o alimento. Verifique os nutrientes e porções informados.");}
@@ -51,7 +48,7 @@ public class NutritionService {
  @Transactional(readOnly=true) public DailySummary daily(UUID u,LocalDate date){
   String zone=foods.userTimeZone(u);ZoneId z=ZoneId.of(zone);LocalDate effective=date==null?LocalDate.now(z):date;
   Instant from=effective.atStartOfDay(z).toInstant(),to=effective.plusDays(1).atStartOfDay(z).toInstant();
-  DailyTotals t=meals.totals(u,from,to);return new DailySummary(effective,zone,t.calories(),t.protein(),t.carbs(),t.fat(),t.fiber(),t.sodium(),currentGoal(u,effective));
+  DailyTotals t=meals.totals(u,from,to);return new DailySummary(effective,zone,t.calories(),t.protein(),t.carbohydrates(),t.fat(),t.fiber(),t.sodium(),currentGoal(u,effective),t.itemCount(),t.incompleteItems());
  }
  private void page(int p,int s){if(p<0||s<1||s>100)throw ApiException.badRequest("INVALID_PAGE","Parâmetros de paginação inválidos.");}
 }
