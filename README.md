@@ -2,7 +2,7 @@
 
 API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
 
-> **Estado do repositório:** PRs #4 (módulos MVP) e #5 (recuperação de senha, CORS e testes HTTP) integradas à `main`. A PR #6 completa o CRUD dos catálogos particulares; esta PR encadeada completa edição/reordenação das fichas, edição de refeições e ciclo de vida das metas nutricionais. A prontidão de produção ainda depende de configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
+> **Escopo implementado:** identidade e ciclo de vida da conta; catálogo oficial e particular; manutenção de fichas e prescrições; sessões offline idempotentes com snapshots; catálogo TACO, refeições e metas nutricionais. A prontidão para produção ainda depende de verificação de e-mail, configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
 
 ## Stack
 
