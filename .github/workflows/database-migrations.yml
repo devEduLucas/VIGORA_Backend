@@ -83,7 +83,7 @@ jobs:
           source_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM fontes_nutricionais WHERE codigo = 'TACO';")"
           accessory_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacao_equipamentos_auxiliares;")"
 
-          test "$table_count" -eq 35
+          test "$table_count" -eq 37
           test "$exercise_count" -eq 20
           test "$variation_count" -eq 38
           test "$muscle_count" -eq 16
