@@ -23,8 +23,8 @@ API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricion
 ## Módulos
 
 - **identity:** cadastro, login, JWT, rotação de refresh token, rate limiting compartilhado, recuperação de senha por token de uso único via SMTP, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
-- **training:** catálogo oficial e particular de exercícios, CRUD de exercícios/variações particulares com soft delete e preservação de referências históricas, grupos musculares, equipamentos, fichas, dias, prescrição por série, sessões, snapshots, histórico e sincronização offline idempotente.
-- **nutrition:** catálogo oficial TACO e alimentos particulares com CRUD e soft delete, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com snapshots nutricionais imutáveis, metas e resumo diário.
+- **training:** catálogo oficial e particular de exercícios, CRUD de exercícios/variações particulares com soft delete, edição/reordenação de dias e exercícios planejados, prescrição por série, sessões e snapshots históricos imutáveis, histórico e sincronização offline idempotente.
+- **nutrition:** catálogo oficial TACO e alimentos particulares com CRUD e soft delete, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com edição e snapshots nutricionais atômicos, metas com edição/encerramento e resumo diário.
 
 IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Facts, uploads/CDN e visualização 3D continuam fora do MVP, conforme a definição do produto.
 
