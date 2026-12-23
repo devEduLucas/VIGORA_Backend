@@ -61,7 +61,7 @@ class AuthServiceTest {
         when(usuarioRepository.existsByEmailIgnoreCase("eduardo@example.com")).thenReturn(false);
         when(papelRepository.findByCodigo("USER")).thenReturn(Optional.of(userRole));
         when(passwordEncoder.encode(request.senha())).thenReturn("$2a$12$encoded");
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocation -> {
             Usuario saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());
             persisted.set(saved);
@@ -82,7 +82,7 @@ class AuthServiceTest {
         assertEquals("opaque-refresh-token", response.refreshToken());
         assertEquals(Set.of("USER_READ_SELF"), response.usuario().permissoes());
         assertTrue(response.usuario().papeis().contains("USER"));
-        verify(usuarioRepository).save(any(Usuario.class));
+        verify(usuarioRepository).saveAndFlush(any(Usuario.class));
     }
 
     @Test
