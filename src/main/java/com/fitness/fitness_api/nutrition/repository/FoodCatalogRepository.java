@@ -246,26 +246,34 @@ public class FoodCatalogRepository {
 
         List<PortionInput> requestedPortions = request.portions() == null
             ? List.of()
-            : request.portions().stream()
-                .sorted(Comparator.comparing(PortionInput::standard).reversed()
-                    .thenComparing(portion -> portion.name().trim()))
-                .toList();
+            : request.portions();
         if (current.portions().size() != requestedPortions.size()) {
             return false;
         }
-        for (int index = 0; index < requestedPortions.size(); index++) {
-            FoodPortion stored = current.portions().get(index);
-            PortionInput requested = requestedPortions.get(index);
-            if (!Objects.equals(stored.name(), requested.name().trim())
-                    || !sameDecimal(stored.referenceQuantity(), requested.referenceQuantity())
-                    || !Objects.equals(stored.referenceUnit(), requested.referenceUnit())
-                    || !sameDecimal(stored.equivalentGrams(), requested.equivalentGrams())
-                    || !sameDecimal(stored.equivalentMl(), requested.equivalentMl())
-                    || stored.standard() != requested.standard()) {
+        List<FoodPortion> remainingPortions = new ArrayList<>(current.portions());
+        for (PortionInput requested : requestedPortions) {
+            int match = -1;
+            for (int index = 0; index < remainingPortions.size(); index++) {
+                if (samePortion(remainingPortions.get(index), requested)) {
+                    match = index;
+                    break;
+                }
+            }
+            if (match < 0) {
                 return false;
             }
+            remainingPortions.remove(match);
         }
-        return true;
+        return remainingPortions.isEmpty();
+    }
+
+    private boolean samePortion(FoodPortion stored, PortionInput requested) {
+        return Objects.equals(stored.name(), requested.name().trim())
+            && sameDecimal(stored.referenceQuantity(), requested.referenceQuantity())
+            && Objects.equals(stored.referenceUnit(), requested.referenceUnit())
+            && sameDecimal(stored.equivalentGrams(), requested.equivalentGrams())
+            && sameDecimal(stored.equivalentMl(), requested.equivalentMl())
+            && stored.standard() == requested.standard();
     }
 
     private static boolean sameDecimal(java.math.BigDecimal left, java.math.BigDecimal right) {
