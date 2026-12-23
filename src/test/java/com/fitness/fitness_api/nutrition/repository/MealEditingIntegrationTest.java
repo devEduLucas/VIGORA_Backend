@@ -57,6 +57,12 @@ class MealEditingIntegrationTest {
         assertEquals(new BigDecimal("200.000"), edited.items().getFirst().quantity());
         assertEquals(new BigDecimal("240.000"), edited.caloriesKcal());
 
+        UUID originalEditedItemId = edited.items().getFirst().id();
+        assertTrue(meals.update(owner, mealId, update, List.of(updatedItem)));
+        MealDetail repeated = meals.find(owner, mealId).orElseThrow();
+        assertEquals(originalEditedItemId, repeated.items().getFirst().id(),
+            "An identical PUT must preserve item identities instead of replacing snapshots.");
+
         assertTrue(meals.find(other, mealId).isEmpty());
     }
 
