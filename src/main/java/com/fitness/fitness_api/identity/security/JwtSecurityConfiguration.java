@@ -16,7 +16,12 @@ import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
 
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, AuthRateLimitProperties.class})
+@EnableConfigurationProperties({
+    JwtProperties.class,
+    AuthRateLimitProperties.class,
+    PasswordResetProperties.class,
+    CorsProperties.class
+})
 public class JwtSecurityConfiguration {
 
     @Bean

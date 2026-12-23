@@ -3,11 +3,15 @@ package com.fitness.fitness_api.identity.controller;
 import com.fitness.fitness_api.identity.dto.AuthResponse;
 import com.fitness.fitness_api.identity.dto.LoginRequest;
 import com.fitness.fitness_api.identity.dto.LogoutRequest;
+import com.fitness.fitness_api.identity.dto.PasswordResetDtos.ForgotPasswordRequest;
+import com.fitness.fitness_api.identity.dto.PasswordResetDtos.PasswordResetAccepted;
+import com.fitness.fitness_api.identity.dto.PasswordResetDtos.ResetPasswordRequest;
 import com.fitness.fitness_api.identity.dto.RefreshRequest;
 import com.fitness.fitness_api.identity.dto.RegisterRequest;
-import com.fitness.fitness_api.identity.service.AuthService;
-import com.fitness.fitness_api.identity.service.AuthRateLimitService;
 import com.fitness.fitness_api.identity.security.ClientAddressResolver;
+import com.fitness.fitness_api.identity.service.AuthRateLimitService;
+import com.fitness.fitness_api.identity.service.AuthService;
+import com.fitness.fitness_api.identity.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,9 +28,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private static final String PASSWORD_RESET_ACCEPTED_MESSAGE =
+        "Se o e-mail estiver cadastrado, enviaremos instruções para redefinir a senha.";
+
     private final AuthService authService;
     private final AuthRateLimitService authRateLimitService;
     private final ClientAddressResolver clientAddressResolver;
+    private final PasswordResetService passwordResetService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(
@@ -56,5 +64,24 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody LogoutRequest request) {
         authService.logout(request.refreshToken());
+    }
+
+    @PostMapping("/password/forgot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public PasswordResetAccepted forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkPasswordResetRequestAllowed(clientAddressResolver.resolve(servletRequest));
+        passwordResetService.requestPasswordReset(request.email());
+        return new PasswordResetAccepted(PASSWORD_RESET_ACCEPTED_MESSAGE);
+    }
+
+    @PostMapping("/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkPasswordResetCompletionAllowed(clientAddressResolver.resolve(servletRequest));
+        passwordResetService.resetPassword(request);
     }
 }

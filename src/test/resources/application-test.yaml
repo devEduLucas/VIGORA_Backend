@@ -5,3 +5,7 @@ security:
     issuer: vigora-test
     access-token-ttl: PT15M
     refresh-token-ttl: P30D
+
+  cors:
+    allowed-origins:
+      - https://web.vigora.test

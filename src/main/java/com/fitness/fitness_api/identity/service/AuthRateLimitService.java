@@ -15,6 +15,10 @@ import java.util.Locale;
 
 @Service
 public class AuthRateLimitService {
+    private static final Duration PASSWORD_RESET_WINDOW = Duration.ofMinutes(15);
+    private static final int PASSWORD_RESET_REQUEST_LIMIT = 5;
+    private static final int PASSWORD_RESET_COMPLETION_LIMIT = 10;
+
     private final AuthRateLimitRepository repository;
     private final AuthRateLimitProperties properties;
     private final SecretKey hashingKey;
@@ -43,6 +47,16 @@ public class AuthRateLimitService {
     public void checkRefreshAllowed(String clientAddress) {
         consume("REFRESH_IP", normalizeAddress(clientAddress),
             properties.refreshWindow(), properties.refreshPerIp());
+    }
+
+    public void checkPasswordResetRequestAllowed(String clientAddress) {
+        consume("PASSWORD_RESET_REQUEST_IP", normalizeAddress(clientAddress),
+            PASSWORD_RESET_WINDOW, PASSWORD_RESET_REQUEST_LIMIT);
+    }
+
+    public void checkPasswordResetCompletionAllowed(String clientAddress) {
+        consume("PASSWORD_RESET_COMPLETE_IP", normalizeAddress(clientAddress),
+            PASSWORD_RESET_WINDOW, PASSWORD_RESET_COMPLETION_LIMIT);
     }
 
     public int cleanupExpiredBuckets() {
