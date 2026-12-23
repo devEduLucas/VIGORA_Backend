@@ -1,6 +1,6 @@
 package com.fitness.fitness_api.identity.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -59,17 +59,17 @@ public class SecurityConfiguration {
             org.springframework.security.config.annotation.web.builders.HttpSecurity http,
             JwtDecoder jwtDecoder,
             JwtAuthenticationConverter jwtAuthenticationConverter,
-            ObjectMapper objectMapper) throws Exception {
+            JsonMapper jsonMapper) throws Exception {
 
         return http
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, exception) ->
-                    writeSecurityProblem(objectMapper, response, HttpStatus.UNAUTHORIZED,
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.UNAUTHORIZED,
                         "Não autenticado", "Autenticação necessária para acessar este recurso."))
                 .accessDeniedHandler((request, response, exception) ->
-                    writeSecurityProblem(objectMapper, response, HttpStatus.FORBIDDEN,
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.FORBIDDEN,
                         "Acesso negado", "Você não possui permissão para executar esta ação.")))
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(
@@ -82,10 +82,10 @@ public class SecurityConfiguration {
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
                 .authenticationEntryPoint((request, response, exception) ->
-                    writeSecurityProblem(objectMapper, response, HttpStatus.UNAUTHORIZED,
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.UNAUTHORIZED,
                         "Não autenticado", "Autenticação necessária para acessar este recurso."))
                 .accessDeniedHandler((request, response, exception) ->
-                    writeSecurityProblem(objectMapper, response, HttpStatus.FORBIDDEN,
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.FORBIDDEN,
                         "Acesso negado", "Você não possui permissão para executar esta ação."))
                 .jwt(jwt -> jwt
                     .decoder(jwtDecoder)
@@ -94,7 +94,7 @@ public class SecurityConfiguration {
     }
 
     private static void writeSecurityProblem(
-            ObjectMapper objectMapper,
+            JsonMapper jsonMapper,
             jakarta.servlet.http.HttpServletResponse response,
             HttpStatus status,
             String title,
