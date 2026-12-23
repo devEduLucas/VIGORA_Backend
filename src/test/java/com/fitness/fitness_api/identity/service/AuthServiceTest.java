@@ -96,7 +96,7 @@ class AuthServiceTest {
         );
 
         verify(passwordEncoder, never()).encode(any());
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -163,7 +163,7 @@ class AuthServiceTest {
         when(usuarioRepository.existsByEmailIgnoreCase("eduardo@example.com")).thenReturn(false);
         when(papelRepository.findByCodigo("USER")).thenReturn(Optional.of(userRole));
         when(passwordEncoder.encode(request.senha())).thenReturn("$2a$12$encoded");
-        when(usuarioRepository.save(any(Usuario.class)))
+        when(usuarioRepository.saveAndFlush(any(Usuario.class)))
             .thenThrow(new DataIntegrityViolationException("duplicate"));
 
         assertThrows(EmailAlreadyRegisteredException.class, () -> authService.register(request));
