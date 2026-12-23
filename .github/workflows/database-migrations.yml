@@ -91,7 +91,13 @@ jobs:
           test "$variation_count" -eq 38
           test "$muscle_count" -eq 16
           test "$equipment_count" -eq 27
-          test "$nutrient_count" -eq 9
+          test "$nutrient_count" -eq 49
+          test "$food_count" -eq 597
+          test "$taco_portion_count" -eq 597
+          test "$food_nutrient_count" -eq 19694
+          test "$missing_energy_count" -eq 6
+          test "$negative_carbs_count" -eq 4
+          test "$trace_count" -gt 0
           test "$role_count" -eq 2
           test "$source_count" -eq 1
           test "$accessory_count" -eq 12
