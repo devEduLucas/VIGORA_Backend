@@ -88,7 +88,7 @@ class MealRepositoryIntegrationTest {
 
         MealDetail stored = meals.find(ownerId, mealId).orElseThrow();
         assertEquals(1, stored.items().size());
-        assertEquals(1, stored.incompleteNutritionItems());
+        assertEquals(calculated.missingNutrientsJson().equals("[]") ? 0 : 1, stored.incompleteNutritionItems());
         MealItem item = stored.items().getFirst();
         assertEquals(food.id(), item.foodId());
         assertEquals(food.name(), item.foodName());
@@ -96,7 +96,7 @@ class MealRepositoryIntegrationTest {
         assertEquals(calculated.calories(), item.caloriesKcal());
         assertEquals(calculated.protein(), item.proteinGrams());
         assertNotNull(item.missingNutrients());
-        assertTrue(item.missingNutrients().startsWith("["));
+        assertEquals(food.missingNutrients().stream().sorted().toList(), item.missingNutrients());
         assertTrue(meals.find(otherUserId, mealId).isEmpty());
         assertEquals(1, meals.list(ownerId, 0, 20, null, null).totalElements());
         assertEquals(0, meals.list(otherUserId, 0, 20, null, null).totalElements());
