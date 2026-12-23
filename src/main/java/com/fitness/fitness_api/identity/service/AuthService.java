@@ -59,7 +59,7 @@ public class AuthService {
         usuario.adicionarPapel(defaultRole);
 
         try {
-            usuarioRepository.save(usuario);
+            usuarioRepository.saveAndFlush(usuario);
         } catch (DataIntegrityViolationException exception) {
             throw new EmailAlreadyRegisteredException();
         }
