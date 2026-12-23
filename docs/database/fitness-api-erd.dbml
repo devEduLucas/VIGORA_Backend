@@ -31,6 +31,19 @@ Table papeis {
     (codigo) [unique, name: 'uk_papeis_codigo']
   }
 }
+Table permissoes {
+  id binary(16) [pk]
+  codigo varchar(80) [not null]
+  descricao varchar(180) [not null]
+  indexes {
+    (codigo) [unique, name: 'uk_permissoes_codigo']
+  }
+}
+Table papel_permissoes {
+  papel_id binary(16) [pk]
+  permissao_id binary(16) [pk]
+  atribuido_em datetime(6) [not null]
+}
 Table usuario_papeis {
   usuario_id binary(16) [pk]
   papel_id binary(16) [pk]
@@ -61,6 +74,29 @@ Table password_reset_tokens {
   indexes {
     (hash_token) [unique, name: 'uk_password_reset_hash']
     (usuario_id) [name: 'idx_password_reset_usuario']
+  }
+}
+Table email_verification_tokens {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  hash_token char(64) [not null]
+  criado_em datetime(6) [not null]
+  expira_em datetime(6) [not null]
+  utilizado_em datetime(6) [null]
+  indexes {
+    (hash_token) [unique, name: 'uk_email_verification_hash']
+    (usuario_id, criado_em) [name: 'idx_email_verification_user']
+    (expira_em) [name: 'idx_email_verification_expiration']
+  }
+}
+Table auth_rate_limit_buckets {
+  scope varchar(32) [not null, pk]
+  subject_hash char(64) [not null, pk]
+  window_started_at datetime(6) [not null, pk]
+  attempts int [not null]
+  last_attempt_at datetime(6) [not null]
+  indexes {
+    (window_started_at) [name: 'idx_auth_rate_limit_cleanup']
   }
 }
 Table consentimentos_usuario {
@@ -498,6 +534,9 @@ Table itens_refeicao {
   }
 }
 Ref fk_perfis_usuario: perfis.usuario_id > usuarios.id
+Ref fk_email_verification_user: email_verification_tokens.usuario_id > usuarios.id
+Ref fk_papel_permissoes_papel: papel_permissoes.papel_id > papeis.id
+Ref fk_papel_permissoes_permissao: papel_permissoes.permissao_id > permissoes.id
 Ref fk_usuario_papeis_usuario: usuario_papeis.usuario_id > usuarios.id
 Ref fk_usuario_papeis_papel: usuario_papeis.papel_id > papeis.id
 Ref fk_refresh_tokens_usuario: refresh_tokens.usuario_id > usuarios.id

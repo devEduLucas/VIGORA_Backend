@@ -3,6 +3,11 @@ package com.fitness.fitness_api;
 import com.fitness.fitness_api.nutrition.dto.NutritionDtos.*;
 import com.fitness.fitness_api.training.dto.TrainingDtos.*;
 import org.junit.jupiter.api.Test;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -21,8 +26,13 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -37,6 +47,8 @@ class WorkoutNutritionEditingHttpIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JsonMapper jsonMapper;
     @Autowired private JdbcTemplate jdbc;
+    @PersistenceContext private EntityManager entityManager;
+    @MockitoBean private JavaMailSender mailSender;
 
     @Test
     @Transactional
@@ -237,7 +249,7 @@ class WorkoutNutritionEditingHttpIntegrationTest {
     }
 
     private String register(String email, String ip) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                 .with(request -> {
                     request.setRemoteAddr(ip);
                     return request;
@@ -249,9 +261,46 @@ class WorkoutNutritionEditingHttpIntegrationTest {
                     "senha", "StrongPassword123!"
                 ))))
             .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.emailVerificationRequired").value(true));
+
+        String token = latestVerificationToken();
+        mockMvc.perform(post("/api/v1/auth/email/verification/confirm")
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(Map.of("token", token))))
+            .andExpect(status().isNoContent());
+
+        entityManager.clear();
+
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(Map.of(
+                    "email", email,
+                    "senha", "StrongPassword123!"
+                ))))
+            .andExpect(status().isOk())
             .andReturn();
-        return jsonMapper.readTree(result.getResponse().getContentAsString())
+        return jsonMapper.readTree(login.getResponse().getContentAsString())
             .get("accessToken").asString();
+    }
+
+    private String latestVerificationToken() {
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender, atLeastOnce()).send(captor.capture());
+        var messages = captor.getAllValues();
+        String body = messages.get(messages.size() - 1).getText();
+        Matcher matcher = Pattern.compile("[?&]token=([A-Za-z0-9_-]{43})").matcher(body);
+        if (!matcher.find()) {
+            throw new AssertionError("Verification email did not contain a 256-bit token.");
+        }
+        return matcher.group(1);
     }
 
     private UUID firstDayId(MvcResult result) throws Exception {

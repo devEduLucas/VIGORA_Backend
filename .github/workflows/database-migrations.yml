@@ -56,6 +56,10 @@ jobs:
           mapfile -t migrations < <(find src/main/resources/db/migration -maxdepth 1 -type f -name 'V*.sql' -print | sort -V)
           for migration in "${migrations[@]}"; do
             echo "Applying ${migration}"
+            if [[ "$migration" == *"V16__email_verification_tokens.sql" ]]; then
+              mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" \
+                -e "INSERT INTO usuarios (id, nome_completo, email, senha_hash, status) VALUES (UUID_TO_BIN('46000000-0000-4000-8000-000000000001'), 'Legacy Active User', 'ci-email-backfill@vigora.invalid', 'legacy-test-hash', 'ATIVO');"
+            fi
             mysql \
               --protocol=TCP \
               --host=127.0.0.1 \
@@ -71,6 +75,8 @@ jobs:
           mysql_cmd=(mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=root --password="$MYSQL_ROOT_PASSWORD" --batch --skip-column-names "$MYSQL_DATABASE" -e)
 
           table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE';")"
+          email_verification_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'email_verification_tokens';")"
+          email_verification_hash_index_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'email_verification_tokens' AND index_name = 'uk_email_verification_hash' AND non_unique = 0;")"
           exercise_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM exercicios;")"
           variation_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacoes_exercicios;")"
           muscle_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM grupos_musculares;")"
@@ -88,8 +94,11 @@ jobs:
           permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM permissoes;")"
           role_permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papel_permissoes;")"
           password_reset_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'password_reset_tokens';")"
+          email_backfill_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM usuarios WHERE id = UUID_TO_BIN('46000000-0000-4000-8000-000000000001') AND status = 'ATIVO' AND email_verificado_em IS NOT NULL;")"
 
-          test "$table_count" -eq 38
+          test "$table_count" -eq 39
+          test "$email_verification_table_count" -eq 1
+          test "$email_verification_hash_index_count" -eq 1
           test "$exercise_count" -eq 20
           test "$variation_count" -eq 38
           test "$muscle_count" -eq 16
@@ -105,6 +114,7 @@ jobs:
           test "$source_count" -eq 1
           test "$accessory_count" -eq 12
           test "$password_reset_table_count" -eq 1
+          test "$email_backfill_count" -eq 1
           test "$permission_count" -eq 13
           test "$role_permission_count" -eq 23
 

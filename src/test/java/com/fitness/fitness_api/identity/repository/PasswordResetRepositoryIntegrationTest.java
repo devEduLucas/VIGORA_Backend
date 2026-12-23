@@ -84,11 +84,29 @@ class PasswordResetRepositoryIntegrationTest {
         assertEquals(1, revokedRefreshTokens);
     }
 
-    private UUID createUser() {
+    @Test
+    @Transactional
+    void doesNotIssueOrApplyPasswordResetForAnUnverifiedAccount() {
         UUID id = UUID.randomUUID();
         jdbc.update("""
             INSERT INTO usuarios (id, nome_completo, email, senha_hash, status)
-            VALUES (UUID_TO_BIN(?), 'Password Reset Integration', ?, 'old-test-hash', 'ATIVO')
+            VALUES (UUID_TO_BIN(?), 'Unverified Password Reset', ?, 'old-test-hash', 'ATIVO')
+            """, id.toString(), "unverified-password-reset-" + id + "@vigora.invalid");
+
+        repository.issueForUser(id, "d".repeat(64), LocalDateTime.now(ZoneOffset.UTC).plusMinutes(30));
+
+        Integer tokens = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM password_reset_tokens WHERE usuario_id = UUID_TO_BIN(?)",
+            Integer.class, id.toString());
+        assertEquals(0, tokens);
+        assertFalse(repository.updatePasswordAndRevokeSessions(id, "$2a$12$must-not-be-applied"));
+    }
+
+    private UUID createUser() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO usuarios (id, nome_completo, email, senha_hash, status, email_verificado_em)
+            VALUES (UUID_TO_BIN(?), 'Password Reset Integration', ?, 'old-test-hash', 'ATIVO', CURRENT_TIMESTAMP(6))
             """, id.toString(), "password-reset-" + id + "@vigora.invalid");
         return id;
     }

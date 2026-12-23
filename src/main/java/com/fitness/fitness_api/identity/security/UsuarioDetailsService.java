@@ -40,7 +40,7 @@ public class UsuarioDetailsService implements UserDetailsService {
             usuario.getId(),
             usuario.getEmail(),
             usuario.getSenhaHash(),
-            usuario.estaAtivo(),
+            usuario.estaAutenticavel(),
             authorities
         );
     }

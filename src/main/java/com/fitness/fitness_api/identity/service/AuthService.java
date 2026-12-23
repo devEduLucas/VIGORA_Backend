@@ -7,6 +7,7 @@ import com.fitness.fitness_api.identity.dto.AuthResponse;
 import com.fitness.fitness_api.identity.dto.LoginRequest;
 import com.fitness.fitness_api.identity.dto.RefreshRequest;
 import com.fitness.fitness_api.identity.dto.RegisterRequest;
+import com.fitness.fitness_api.identity.dto.RegistrationResponse;
 import com.fitness.fitness_api.identity.dto.UserResponse;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.EmailAlreadyRegisteredException;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidCredentialsException;
@@ -29,15 +30,19 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final String REGISTRATION_MESSAGE =
+        "Conta criada. Confirme o endereço de e-mail enviado para ativar o acesso.";
+
     private final UsuarioRepository usuarioRepository;
     private final PapelRepository papelRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenService refreshTokenService;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public RegistrationResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         String password = request.senha();
 
@@ -55,7 +60,7 @@ public class AuthService {
         usuario.setNomeCompleto(request.nomeCompleto().trim());
         usuario.setEmail(email);
         usuario.setSenhaHash(passwordEncoder.encode(password));
-        usuario.setStatus(UsuarioStatus.ATIVO);
+        usuario.setStatus(UsuarioStatus.PENDENTE);
         usuario.adicionarPapel(defaultRole);
 
         try {
@@ -67,7 +72,10 @@ public class AuthService {
         Usuario persisted = usuarioRepository.findByEmailIgnoreCase(email)
             .orElseThrow(() -> new IllegalStateException("The saved user could not be reloaded."));
 
-        return createAuthResponse(persisted, refreshTokenService.issue(persisted));
+        // The registration transaction rolls back when delivery is unavailable or rejected.
+        // No access or refresh token is issued until the address is verified.
+        emailVerificationService.sendForNewRegistration(persisted);
+        return new RegistrationResponse(true, REGISTRATION_MESSAGE);
     }
 
     @Transactional
@@ -88,7 +96,7 @@ public class AuthService {
         }
 
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
-            .filter(Usuario::estaAtivo)
+            .filter(Usuario::estaAutenticavel)
             .orElseThrow(InvalidCredentialsException::new);
 
         return createAuthResponse(usuario, refreshTokenService.issue(usuario));

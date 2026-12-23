@@ -101,11 +101,11 @@ As FKs devem refletir propriedade e limites de acesso. A autorização por usuá
 
 ## 4. Correções do schema incorporadas e regras pendentes na aplicação
 
-Os pontos encontrados na revisão do banco foram incorporados ao baseline V1–V7 quando pertencem ao schema. Regras que dependem de transações e contexto do usuário continuam como responsabilidades dos services e precisam de testes durante a implementação dos módulos.
+Os pontos encontrados na revisão do banco foram incorporados às migrations versionadas V1–V16. Regras que dependem de transações e contexto do usuário são aplicadas pelos services/repositories e cobertas por testes unitários, integração MySQL e HTTP.
 
 ### 4.1 Exclusão de usuário e FKs
 
-As FKs preservam a relação entre exercício e variação. A exclusão de conta deverá ser orquestrada em uma única transação, nesta ordem:
+As FKs preservam a relação entre exercício e variação. A exclusão de conta é orquestrada por AccountService/AccountRepository em uma única transação, nesta ordem:
 
 1. Excluir sessões do usuário.
 2. Excluir fichas de treino do usuário.
@@ -113,7 +113,7 @@ As FKs preservam a relação entre exercício e variação. A exclusão de conta
 4. Excluir exercícios pertencentes ao usuário.
 5. Excluir o usuário.
 
-O workflow de MySQL 8.4 exercita essa sequência com registros dependentes. A política final de retenção, anonimização e exclusão de dados deverá ser implementada no módulo identity.
+AccountDeletionIntegrationTest exercita a exclusão pelo serviço com perfil, medidas, objetivos, consentimentos, fichas, sessões, exercício/variação particulares, alimentos e refeições dependentes. A transação mantém o registro operacional de exclusão com usuário desvinculado. A política legal de retenção, anonimização e prazos de eliminação ainda precisa ser aprovada para produção.
 
 ### 4.2 Unicidade do catálogo oficial e particular
 
@@ -121,7 +121,7 @@ V2 cria a coluna gerada proprietario_escopo_id, que converte proprietário nulo 
 
 O UUID zero é reservado e não pode ser atribuído a um usuário real. Exercícios e variações possuem escopos de propriedade independentes. Uma variação particular poderá ser vinculada a um exercício oficial.
 
-A aplicação ainda deve validar que o proprietário da variação tem permissão para usar o exercício pai, especialmente quando o exercício for particular de outro usuário.
+ExerciseCatalogService valida o escopo do proprietário do exercício pai antes de criar ou alterar variações particulares; os testes de catálogo exercitam isolamento entre usuários.
 
 ### 4.3 Duração e distância
 
@@ -159,9 +159,9 @@ A prevenção de metas nutricionais com períodos sobrepostos depende de valida�
 
 V5 identifica a fonte TACO e cadastra os nutrientes principais. V6 cadastra 16 grupos musculares, 27 equipamentos, 20 famílias de exercícios e 38 variações, com seus grupos musculares. V7 relaciona os primeiros equipamentos auxiliares.
 
-O DBML em docs/database/fitness-api-erd.dbml reflete as 35 tabelas, colunas, índices e 45 relacionamentos do SQL. O SQL permanece a fonte de verdade.
+O DBML em docs/database/fitness-api-erd.dbml foi reconciliado com o SQL: 39 tabelas e 48 relacionamentos/FKs nas migrations V1–V16. A correspondência de nomes de tabelas foi verificada contra todos os CREATE TABLE. O SQL permanece a fonte de verdade.
 
-O workflow .github/workflows/database-migrations.yml executa as migrations em MySQL 8.4 e verifica contagens, unicidade, sessão ativa e ordem de exclusão. O resultado no GitHub Actions deve passar antes de considerar o baseline aprovado.
+O workflow .github/workflows/database-migrations.yml executa as migrations em MySQL 8.4 vazio e verifica catálogo, unicidade, backfill de e-mail, índice de hash, sessão ativa e ordem transacional de exclusão.
 
 ## 5. Conversão de porções
 
@@ -200,19 +200,20 @@ A exclusão da conta deve seguir uma política aprovada e testada, conciliando d
 
 Antes da primeira aplicação em ambiente compartilhado, ajustar o baseline diretamente e validar tudo a partir de um banco vazio. Depois de publicada ou aplicada em ambiente cujos dados precisam ser preservados, não editar uma migration antiga: criar uma nova versão Flyway.
 
-Checklist antes de aceitar o baseline:
+Status de validação no HEAD desta entrega:
 
-- [ ] Todas as correções obrigatórias acima implementadas.
-- [ ] FK e índices revisados.
-- [ ] Constraints testadas no MySQL 8.4.
-- [ ] Seeds repetíveis e sem duplicação.
-- [ ] Teste de exclusão de usuário com dados dependentes.
-- [ ] Teste de unicidade para catálogo oficial e particular.
-- [ ] Testes de carga, duração e distância.
-- [ ] Teste de snapshots de treino e nutrição.
-- [ ] Testes de concorrência para sessões e metas.
-- [ ] DBML reconciliado com o SQL.
-- [ ] Migrations executadas em banco vazio por CI.
+- [x] FKs e índices revisados nas migrations e reconciliados com o DBML.
+- [x] Constraints estruturais executadas em MySQL 8.4 por migrations limpas e verificações dedicadas.
+- [x] Seeds do catálogo aplicados em banco vazio; contagens TACO e unicidade de catálogo oficial/particular verificadas.
+- [x] Exclusão de usuário com dados dependentes exercitada via AccountService em teste de integração MySQL; exportação confirma presença dos dados pessoais e ausência de senha/tokens.
+- [x] Unicidade do catálogo oficial e de variações particulares verificada na CI.
+- [x] Validação de carga, duração, distância, RPE/RIR e faixas de repetições coberta por Bean Validation e testes.
+- [x] Snapshots de treino e nutrição protegidos por testes de integração.
+- [x] Teste concorrente MySQL: duas criações simultâneas de sessão resultam em uma única sessão ativa; duas metas com períodos sobrepostos resultam em um único commit.
+- [x] DBML reconciliado com 39 tabelas e 48 FKs das migrations V1–V16.
+- [x] Migrations executadas em banco MySQL 8.4 vazio por CI.
+
+
 
 ## 9. Fontes e licenças de dados
 

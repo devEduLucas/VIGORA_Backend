@@ -21,6 +21,18 @@ public class PasswordResetRepository {
 
     @Transactional
     public void issueForUser(UUID userId, String tokenHash, LocalDateTime expiresAt) {
+        List<Integer> eligibleUsers = jdbc.query("""
+            SELECT 1
+            FROM usuarios
+            WHERE id = UUID_TO_BIN(?)
+              AND status = 'ATIVO'
+              AND email_verificado_em IS NOT NULL
+            FOR UPDATE
+            """, (rs, rowNum) -> rs.getInt(1), userId.toString());
+        if (eligibleUsers.isEmpty()) {
+            return;
+        }
+
         jdbc.update("""
             DELETE FROM password_reset_tokens
             WHERE expira_em < UTC_TIMESTAMP(6)
@@ -49,7 +61,8 @@ public class PasswordResetRepository {
                 BIN_TO_UUID(token.usuario_id) AS usuario_id,
                 token.expira_em,
                 token.utilizado_em,
-                usuario.status AS usuario_status
+                usuario.status AS usuario_status,
+                usuario.email_verificado_em
             FROM password_reset_tokens token
             JOIN usuarios usuario ON usuario.id = token.usuario_id
             WHERE token.hash_token = ?
@@ -60,7 +73,9 @@ public class PasswordResetRepository {
                 rs.getTimestamp("expira_em").toLocalDateTime(),
                 rs.getTimestamp("utilizado_em") == null
                     ? null : rs.getTimestamp("utilizado_em").toLocalDateTime(),
-                rs.getString("usuario_status")
+                rs.getString("usuario_status"),
+                rs.getTimestamp("email_verificado_em") == null
+                    ? null : rs.getTimestamp("email_verificado_em").toLocalDateTime()
             ), tokenHash);
 
         return tokens.stream().findFirst();
@@ -73,6 +88,7 @@ public class PasswordResetRepository {
             SET senha_hash = ?, atualizado_em = UTC_TIMESTAMP(6)
             WHERE id = UUID_TO_BIN(?)
               AND status = 'ATIVO'
+              AND email_verificado_em IS NOT NULL
             """, encodedPassword, userId.toString());
 
         if (updatedUsers != 1) {
@@ -101,7 +117,8 @@ public class PasswordResetRepository {
         UUID userId,
         LocalDateTime expiresAt,
         LocalDateTime usedAt,
-        String userStatus
+        String userStatus,
+        LocalDateTime emailVerifiedAt
     ) {
     }
 }
