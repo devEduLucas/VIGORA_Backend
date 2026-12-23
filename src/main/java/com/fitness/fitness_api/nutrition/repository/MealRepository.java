@@ -178,11 +178,10 @@ public class MealRepository {
             return List.of();
         }
         return Arrays.stream(json.substring(1, json.length() - 1).split(","))
-            .map(value -> value.trim().replace("\\\"", ""))
+            .map(value -> value.trim().replace("\"", ""))
             .filter(value -> !value.isBlank())
             .toList();
     }
-
     private static UUID uuidOrNull(String value) {
         return value == null ? null : UUID.fromString(value);
     }

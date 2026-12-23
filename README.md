@@ -1,8 +1,8 @@
 # VIGORA — Backend
 
-API REST do VIGORA, aplicativo Android de treinamento físico e acompanhamento nutricional. O backend é um monólito modular em Java/Spring Boot, com MySQL e Flyway.
+API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
 
-> **Situação desta branch:** módulos de identidade, treinamento e nutrição implementados em escopo MVP, em revisão na [PR #4](https://github.com/devEduLucas/VIGORA_Backend/pull/4). A PR permanece em rascunho e não foi mesclada. O catálogo oficial de alimentos ainda depende da importação dos 597 registros da TACO; não há valores nutricionais fictícios no banco.
+> **Estado desta branch:** implementação do MVP ampliada e em revisão na [PR #4](https://github.com/devEduLucas/VIGORA_Backend/pull/4). A PR permanece como rascunho e não foi mesclada. As migrations V1–V13 passaram pela aplicação automatizada em MySQL 8.4; consulte os checks na PR antes do merge.
 
 ## Stack
 
@@ -10,24 +10,23 @@ API REST do VIGORA, aplicativo Android de treinamento físico e acompanhamento n
 |---|---|
 | Java | 21 |
 | Spring Boot | 4.2.1 |
-| Spring MVC | API REST |
-| Spring Security | JWT, autenticação e autorização |
-| Spring Data JPA / Hibernate | Identidade e persistência |
-| Spring JDBC | Consultas e escrita dos agregados de treino/nutrição |
-| Jakarta Bean Validation | Validação de entrada |
-| MySQL | 8.4 LTS |
-| Flyway | Migrations V1–V10 |
-| Maven Wrapper | Build |
-| JUnit 5 / Mockito | Testes unitários |
-| Spring Boot Actuator | Health check |
+| Spring MVC / Security | API REST, autenticação e autorização JWT |
+| Spring Data JPA / Hibernate | identidade e entidades |
+| Spring JDBC | consultas/transações dos agregados de treino e nutrição |
+| Jakarta Bean Validation | validação de entrada |
+| MySQL | 8.4 |
+| Flyway | migrations V1–V13 |
+| JUnit 5 / Mockito | testes |
+| Maven Wrapper | build e verificação |
+| Spring Boot Actuator | health checks |
 
 ## Módulos
 
-- **identity:** cadastro, login, JWT, refresh-token rotation, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
-- **training:** catálogo de exercícios oficiais e particulares, variações, equipamentos, grupos musculares, fichas, dias, exercícios prescritos, sessões, histórico, snapshots e sincronização idempotente.
-- **nutrition:** alimentos globais/particulares, nutrientes, porções, conversões explícitas, refeições com snapshots nutricionais, metas e resumo diário.
+- **identity:** cadastro, login, JWT, rotação de refresh token, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
+- **training:** catálogo oficial e particular de exercícios, variações, grupos musculares, equipamentos, fichas, dias, prescrição por série, sessões, snapshots, histórico e sincronização offline idempotente.
+- **nutrition:** catálogo oficial TACO e alimentos particulares, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com snapshots nutricionais, metas e resumo diário.
 
-A IA, hidratação, planejamento de refeições, lista de compras, barcode/Open Food Facts, mídia externa e visualização 3D permanecem fora deste MVP, conforme o escopo de produto.
+IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Facts, uploads/CDN e visualização 3D continuam fora do MVP, conforme a definição do produto.
 
 ## Documentação
 
@@ -36,90 +35,83 @@ A IA, hidratação, planejamento de refeições, lista de compras, barcode/Open 
 - [Identidade e autenticação](docs/IDENTITY.md)
 - [Treinamento e sessões](docs/TRAINING.md)
 - [Nutrição e cálculos](docs/NUTRITION.md)
-- [Operação e deploy](docs/OPERATIONS.md)
+- [Operação, deploy e prontidão](docs/OPERATIONS.md)
 - [Modelo de dados](docs/DATABASE.md)
 - [Baseline e DER](docs/database/README.md)
 - [Contribuição](CONTRIBUTING.md)
 
-## Migrations
+## Banco e migrations
 
-- V1–V8: baseline relacional e catálogo inicial, incluindo identidade e permissões.
-- V9: permissão `EXERCISE_WRITE_SELF` para criação de exercícios particulares por usuários.
-- V10: hash SHA-256 do payload de sincronização de sessão, usado para detectar reenvios idempotentes.
+V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos.
 
-As migrations V1–V10 são aplicadas em ordem numérica e validadas em MySQL 8.4 no GitHub Actions. Não edite migrations já aplicadas em ambientes compartilhados; crie uma nova versão Flyway.
+Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V13 na ordem numérica em MySQL 8.4 e verifica a contagem dos dados oficiais.
 
-## Pré-requisitos
+## Configuração local
 
-- JDK 21.
-- MySQL 8.4.
-- Git.
-- Docker é recomendado para executar MySQL local e reproduzir a CI.
-
-Crie um banco vazio chamado `vigora_db` e configure as variáveis abaixo. Gere uma chave forte para JWT com `openssl rand -base64 32`; use o resultado como valor de `JWT_SECRET`.
+Pré-requisitos: JDK 21, MySQL 8.4, Git. Crie um schema vazio chamado `vigora_db`. A aplicação usa `ddl-auto: validate`; o Flyway controla o schema.
 
 | Variável | Obrigatória | Padrão |
 |---|---:|---|
 | `DB_URL` | Não | `jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` |
 | `DB_USERNAME` | Não | `root` |
-| `DB_PASSWORD` | Não | vazio (somente desenvolvimento local) |
-| `JWT_SECRET` | **Sim** | Sem padrão; Base64 com pelo menos 32 bytes |
+| `DB_PASSWORD` | Não | vazio (somente local) |
+| `JWT_SECRET` | **Sim** | sem padrão; Base64 com pelo menos 32 bytes |
 | `JWT_ISSUER` | Não | `vigora-backend` |
 | `JWT_ACCESS_TOKEN_TTL` | Não | `PT15M` |
 | `JWT_REFRESH_TOKEN_TTL` | Não | `P30D` |
 | `PORT` | Não | `8080` |
 
-Exemplo Linux/macOS/Git Bash:
+Gere uma chave JWT com `openssl rand -base64 32`. Exemplo Linux/macOS/Git Bash:
 
-    export DB_URL='jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
-    export DB_USERNAME='root'
-    export DB_PASSWORD='sua_senha_local'
-    export JWT_SECRET="$(openssl rand -base64 32)"
-    ./mvnw clean verify
-    ./mvnw spring-boot:run
+```bash
+export DB_URL='jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
+export DB_USERNAME='root'
+export DB_PASSWORD='sua_senha_local'
+export JWT_SECRET="$(openssl rand -base64 32)"
+./mvnw clean verify
+./mvnw spring-boot:run
+```
 
 Windows PowerShell:
 
-    $env:DB_URL = "jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-    $env:DB_USERNAME = "root"
-    $env:DB_PASSWORD = "sua_senha_local"
-    $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-    .\mvnw.cmd clean verify
-    .\mvnw.cmd spring-boot:run
+```powershell
+$env:DB_URL = "jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+$env:DB_USERNAME = "root"
+$env:DB_PASSWORD = "sua_senha_local"
+$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+.\mvnw.cmd clean verify
+.\mvnw.cmd spring-boot:run
+```
 
-O Flyway aplica as migrations na inicialização. O Hibernate usa `ddl-auto: validate`; não altera o schema automaticamente.
+Nunca versione ou registre o valor de `JWT_SECRET`. Em produção, configure-o no secret manager do provedor.
 
 ## Endpoints principais
 
-Todos os endpoints de negócio ficam sob `/api/v1`. Os contratos completos, permissões e exemplos estão nos documentos de cada módulo.
+Todos os endpoints de negócio ficam sob `/api/v1`. Os contratos, exemplos e permissões estão nos documentos de cada módulo.
 
 | Área | Prefixo |
 |---|---|
 | Cadastro/autenticação | `/auth` |
-| Usuário/perfil/medidas/objetivos | `/users/me` |
+| Perfil/medidas/objetivos/conta | `/users/me` |
 | Exercícios/equipamentos/músculos | `/exercises`, `/equipment`, `/muscle-groups` |
 | Fichas e dias | `/workouts`, `/workout-days` |
-| Sessões e histórico | `/training-sessions` |
+| Sessões | `/training-sessions` |
 | Alimentos | `/nutrition/foods` |
 | Refeições | `/nutrition/meals` |
-| Metas e resumo diário | `/nutrition/goals`, `/nutrition/summary/daily` |
+| Metas e resumo | `/nutrition/goals`, `/nutrition/summary/daily` |
 
-Rotas protegidas exigem `Authorization: Bearer <accessToken>`. O cadastro cria a role `USER); as permissões são incluídas no JWT.
+Rotas protegidas exigem `Authorization: Bearer <accessToken>`.
 
-## Qualidade e CI
+## Qualidade / CI
 
-Executar localmente:
+```bash
+./mvnw clean verify
+```
 
-    ./mvnw clean verify
+GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations em um banco MySQL 8.4 vazio. Os testes unitários cobrem autenticação/permissões, perfil/IMC, hash/idempotência de sessão, cálculo MET e cálculos/conversões nutricionais, incluindo valores ausentes e anomalias da fonte.
 
-Os workflows do GitHub Actions validam:
-- build e testes Maven com Java 21 e MySQL 8.4;
-- aplicação de todas as migrations num banco vazio MySQL 8.4;
-- catálogo, constraints e regras de unicidade;
-- ordem transacional da exclusão de conta.
+A cobertura de integração HTTP e de consultas SQL específicas de domínio ainda precisa ser ampliada antes da produção. Os checks verdes provam compilação, testes existentes e migrations, não substituem teste de aceitação com o cliente Android/Web.
 
-Os testes unitários cobrem atualmente regras de autenticação/permissões, estimativa MET, hash/idempotência, cálculo nutricional, conversão por densidade/porções e IMC. Os fluxos HTTP e os repositórios de domínio ainda precisam de cobertura de integração mais ampla antes da produção.
+## Fluxo de contribuição
 
-## Regras de contribuição
-
-Não desenvolver diretamente na `main). Abra uma branch específica, use commits pequenos e descritivos, execute os testes e abra uma Pull Request. Não mescle a PR de MVP sem revisão funcional e operacional.
+Não desenvolva diretamente na `main`. Crie uma branch por funcionalidade, faça commits pequenos e descritivos, execute testes e abra Pull Request. Não mescle a PR #4 sem revisão funcional, de segurança e de deploy.
