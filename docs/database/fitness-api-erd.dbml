@@ -1,0 +1,544 @@
+Table usuarios {
+  id binary(16) [pk]
+  nome_completo varchar(160) [not null]
+  email varchar(254) [not null]
+  senha_hash varchar(255) [not null]
+  status varchar(20) [not null]
+  fuso_horario varchar(64) [not null]
+  email_verificado_em datetime(6) [null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  excluido_em datetime(6) [null]
+  indexes {
+    (email) [unique, name: 'uk_usuarios_email']
+    (status) [name: 'idx_usuarios_status']
+  }
+}
+Table perfis {
+  usuario_id binary(16) [pk]
+  data_nascimento date [null]
+  altura_cm decimal(5,2) [null]
+  nivel_atividade varchar(30) [null]
+  preferencias json [null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+}
+Table papeis {
+  id binary(16) [pk]
+  codigo varchar(40) [not null]
+  descricao varchar(120) [not null]
+  indexes {
+    (codigo) [unique, name: 'uk_papeis_codigo']
+  }
+}
+Table usuario_papeis {
+  usuario_id binary(16) [pk]
+  papel_id binary(16) [pk]
+  atribuido_em datetime(6) [not null]
+}
+Table refresh_tokens {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  hash_token char(64) [not null]
+  familia_id binary(16) [not null]
+  criado_em datetime(6) [not null]
+  expira_em datetime(6) [not null]
+  revogado_em datetime(6) [null]
+  substituido_por_id binary(16) [null]
+  indexes {
+    (hash_token) [unique, name: 'uk_refresh_tokens_hash']
+    (usuario_id) [name: 'idx_refresh_tokens_usuario']
+    (familia_id) [name: 'idx_refresh_tokens_familia']
+  }
+}
+Table password_reset_tokens {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  hash_token char(64) [not null]
+  criado_em datetime(6) [not null]
+  expira_em datetime(6) [not null]
+  utilizado_em datetime(6) [null]
+  indexes {
+    (hash_token) [unique, name: 'uk_password_reset_hash']
+    (usuario_id) [name: 'idx_password_reset_usuario']
+  }
+}
+Table consentimentos_usuario {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  tipo_consentimento varchar(60) [not null]
+  versao_termo varchar(40) [not null]
+  finalidade varchar(255) [not null]
+  aceito boolean [not null]
+  aceito_em datetime(6) [null]
+  revogado_em datetime(6) [null]
+  origem varchar(40) [not null]
+  criado_em datetime(6) [not null]
+  indexes {
+    (usuario_id, tipo_consentimento, criado_em) [name: 'idx_consentimentos_usuario_tipo']
+  }
+}
+Table objetivos_usuario {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  categoria varchar(30) [not null]
+  tipo_objetivo varchar(40) [not null]
+  descricao varchar(500) [null]
+  inicio_em date [not null]
+  fim_em date [null]
+  status varchar(20) [not null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  indexes {
+    (usuario_id, status) [name: 'idx_objetivos_usuario_status']
+  }
+}
+Table medidas_corporais {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  medido_em datetime(6) [not null]
+  peso_kg decimal(6,2) [null]
+  percentual_gordura decimal(5,2) [null]
+  cintura_cm decimal(6,2) [null]
+  quadril_cm decimal(6,2) [null]
+  braco_cm decimal(6,2) [null]
+  coxa_cm decimal(6,2) [null]
+  observacoes varchar(500) [null]
+  criado_em datetime(6) [not null]
+  indexes {
+    (usuario_id, medido_em) [name: 'idx_medidas_usuario_data']
+  }
+}
+Table restricoes_alimentares {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  tipo varchar(30) [not null]
+  descricao varchar(180) [not null]
+  observacoes varchar(500) [null]
+  declarada_em datetime(6) [not null]
+  indexes {
+    (usuario_id) [name: 'idx_restricoes_usuario']
+  }
+}
+Table solicitacoes_exportacao_dados {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  status varchar(24) [not null]
+  solicitada_em datetime(6) [not null]
+  concluida_em datetime(6) [null]
+  chave_arquivo_temporario varchar(500) [null]
+  expira_em datetime(6) [null]
+  indexes {
+    (usuario_id, status) [name: 'idx_exportacoes_usuario_status']
+  }
+}
+Table solicitacoes_exclusao_conta {
+  id binary(16) [pk]
+  usuario_id binary(16) [null]
+  status varchar(24) [not null]
+  solicitada_em datetime(6) [not null]
+  concluida_em datetime(6) [null]
+  observacao_interna varchar(500) [null]
+  indexes {
+    (usuario_id, status) [name: 'idx_exclusao_usuario_status']
+  }
+}
+Table grupos_musculares {
+  id binary(16) [pk]
+  codigo varchar(60) [not null]
+  nome varchar(100) [not null]
+  regiao varchar(40) [null]
+  grupo_pai_id binary(16) [null]
+  criado_em datetime(6) [not null]
+  indexes {
+    (codigo) [unique, name: 'uk_grupos_musculares_codigo']
+  }
+}
+Table equipamentos {
+  id binary(16) [pk]
+  codigo varchar(60) [not null]
+  nome varchar(120) [not null]
+  categoria varchar(50) [null]
+  descricao varchar(500) [null]
+  ativo boolean [not null]
+  indexes {
+    (codigo) [unique, name: 'uk_equipamentos_codigo']
+    (nome) [name: 'idx_equipamentos_nome']
+  }
+}
+Table exercicios {
+  id binary(16) [pk]
+  proprietario_usuario_id binary(16) [null]
+  proprietario_escopo_id binary(16) [null, note: 'Generated column: GENERATED ALWAYS AS (COALESCE(proprietario_usuario_id, X\'00000000000000000000000000000000\'))']
+  codigo_oficial varchar(80) [null]
+  nome varchar(160) [not null]
+  slug varchar(180) [not null]
+  descricao text [null]
+  categoria varchar(40) [not null]
+  nivel_dificuldade varchar(20) [null]
+  status varchar(20) [not null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  excluido_em datetime(6) [null]
+  indexes {
+    (codigo_oficial) [unique, name: 'uk_exercicios_codigo_oficial']
+    (proprietario_escopo_id, slug) [unique, name: 'uk_exercicios_escopo_slug']
+    (nome) [name: 'idx_exercicios_nome']
+    (categoria, status) [name: 'idx_exercicios_categoria_status']
+  }
+}
+Table variacoes_exercicios {
+  id binary(16) [pk]
+  exercicio_id binary(16) [not null]
+  proprietario_usuario_id binary(16) [null]
+  proprietario_escopo_id binary(16) [null, note: 'Generated column: GENERATED ALWAYS AS (COALESCE(proprietario_usuario_id, X\'00000000000000000000000000000000\'))']
+  nome varchar(160) [not null]
+  slug varchar(180) [not null]
+  descricao text [null]
+  instrucoes_execucao text [null]
+  nivel_dificuldade varchar(20) [null]
+  equipamento_principal_id binary(16) [not null]
+  met decimal(4,2) [null]
+  status varchar(20) [not null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  excluido_em datetime(6) [null]
+  indexes {
+    (exercicio_id, proprietario_escopo_id, slug) [unique, name: 'uk_variacoes_exercicio_escopo_slug']
+    (proprietario_usuario_id) [name: 'idx_variacoes_proprietario']
+    (equipamento_principal_id) [name: 'idx_variacoes_equipamento']
+  }
+}
+Table variacao_equipamentos_auxiliares {
+  variacao_id binary(16) [pk]
+  equipamento_id binary(16) [pk]
+}
+Table variacao_grupos_musculares {
+  variacao_id binary(16) [pk]
+  grupo_muscular_id binary(16) [pk]
+  papel varchar(20) [not null]
+  prioridade tinyint unsigned [not null]
+  nivel_ativacao tinyint unsigned [null]
+  indexes {
+    (grupo_muscular_id) [name: 'idx_variacao_musculos_grupo']
+  }
+}
+Table midias_variacao {
+  id binary(16) [pk]
+  variacao_id binary(16) [not null]
+  tipo varchar(30) [not null]
+  provedor_armazenamento varchar(40) [not null]
+  chave_arquivo varchar(500) [not null]
+  chave_preview varchar(500) [null]
+  formato varchar(20) [null]
+  mime_type varchar(100) [null]
+  duracao_segundos decimal(8,2) [null]
+  principal boolean [not null]
+  status varchar(20) [not null]
+  ordem smallint unsigned [not null]
+  criado_em datetime(6) [not null]
+  indexes {
+    (variacao_id, status, ordem) [name: 'idx_midias_variacao']
+  }
+}
+Table fichas_treino {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  nome varchar(140) [not null]
+  descricao varchar(600) [null]
+  ativa boolean [not null]
+  versao int unsigned [not null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  excluido_em datetime(6) [null]
+  indexes {
+    (usuario_id, ativa) [name: 'idx_fichas_usuario_ativa']
+  }
+}
+Table dias_treino {
+  id binary(16) [pk]
+  ficha_treino_id binary(16) [not null]
+  nome varchar(100) [not null]
+  ordem smallint unsigned [not null]
+  observacoes varchar(500) [null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  indexes {
+    (ficha_treino_id, ordem) [unique, name: 'uk_dias_ficha_ordem']
+  }
+}
+Table exercicios_treino {
+  id binary(16) [pk]
+  dia_treino_id binary(16) [not null]
+  variacao_exercicio_id binary(16) [not null]
+  ordem smallint unsigned [not null]
+  descanso_padrao_segundos smallint unsigned [null]
+  observacoes varchar(500) [null]
+  criado_em datetime(6) [not null]
+  indexes {
+    (dia_treino_id, ordem) [unique, name: 'uk_exercicios_dia_ordem']
+    (variacao_exercicio_id) [name: 'idx_exercicios_treino_variacao']
+  }
+}
+Table prescricoes_series {
+  id binary(16) [pk]
+  exercicio_treino_id binary(16) [not null]
+  ordem smallint unsigned [not null]
+  repeticoes_min smallint unsigned [null]
+  repeticoes_max smallint unsigned [null]
+  carga_alvo_kg decimal(7,2) [null]
+  descanso_segundos smallint unsigned [null]
+  duracao_segundos int unsigned [null]
+  distancia_m decimal(10,2) [null]
+  rpe_alvo decimal(3,1) [null]
+  observacoes varchar(300) [null]
+  indexes {
+    (exercicio_treino_id, ordem) [unique, name: 'uk_prescricoes_exercicio_ordem']
+  }
+}
+Table sessoes_treino {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  ficha_treino_id binary(16) [null]
+  dia_treino_id binary(16) [null]
+  nome_ficha_snapshot varchar(140) [null]
+  nome_dia_snapshot varchar(100) [null]
+  fuso_horario_snapshot varchar(64) [not null]
+  status varchar(20) [not null]
+  iniciada_em datetime(6) [not null]
+  finalizada_em datetime(6) [null]
+  observacoes varchar(1000) [null]
+  percepcao_esforco decimal(3,1) [null]
+  peso_kg_snapshot decimal(6,2) [null]
+  calorias_estimadas decimal(10,2) [null]
+  usuario_sessao_ativa_id binary(16) [null, note: 'Generated column: GENERATED ALWAYS AS (CASE WHEN status = \'EM_ANDAMENTO\' THEN usuario_id ELSE NULL END)']
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  indexes {
+    (usuario_id, iniciada_em) [name: 'idx_sessoes_usuario_inicio']
+    (usuario_id, status) [name: 'idx_sessoes_usuario_status']
+    (usuario_sessao_ativa_id) [unique, name: 'uk_sessoes_usuario_ativa']
+  }
+}
+Table exercicios_sessao {
+  id binary(16) [pk]
+  sessao_treino_id binary(16) [not null]
+  exercicio_treino_id binary(16) [null]
+  variacao_exercicio_id binary(16) [null]
+  ordem smallint unsigned [not null]
+  nome_exercicio_snapshot varchar(160) [not null]
+  nome_variacao_snapshot varchar(160) [not null]
+  equipamento_principal_snapshot varchar(120) [null]
+  grupos_musculares_snapshot json [null]
+  instrucoes_snapshot text [null]
+  met_snapshot decimal(4,2) [null]
+  iniciado_em datetime(6) [null]
+  finalizado_em datetime(6) [null]
+  observacoes varchar(800) [null]
+  indexes {
+    (sessao_treino_id, ordem) [unique, name: 'uk_exercicios_sessao_ordem']
+    (variacao_exercicio_id) [name: 'idx_exercicios_sessao_variacao']
+  }
+}
+Table prescricoes_sessao {
+  id binary(16) [pk]
+  exercicio_sessao_id binary(16) [not null]
+  ordem smallint unsigned [not null]
+  repeticoes_min smallint unsigned [null]
+  repeticoes_max smallint unsigned [null]
+  carga_alvo_kg decimal(7,2) [null]
+  descanso_segundos smallint unsigned [null]
+  duracao_segundos int unsigned [null]
+  distancia_m decimal(10,2) [null]
+  rpe_alvo decimal(3,1) [null]
+  indexes {
+    (exercicio_sessao_id, ordem) [unique, name: 'uk_prescricoes_sessao_ordem']
+  }
+}
+Table series_sessao {
+  id binary(16) [pk]
+  exercicio_sessao_id binary(16) [not null]
+  ordem smallint unsigned [not null]
+  tipo_serie varchar(20) [not null]
+  repeticoes smallint unsigned [null]
+  carga_kg decimal(7,2) [null]
+  descanso_segundos smallint unsigned [null]
+  duracao_segundos int unsigned [null]
+  distancia_m decimal(10,2) [null]
+  rpe decimal(3,1) [null]
+  rir decimal(3,1) [null]
+  concluida_em datetime(6) [null]
+  observacoes varchar(300) [null]
+  indexes {
+    (exercicio_sessao_id, ordem) [unique, name: 'uk_series_sessao_ordem']
+  }
+}
+Table fontes_nutricionais {
+  id binary(16) [pk]
+  codigo varchar(50) [not null]
+  nome varchar(120) [not null]
+  versao_base varchar(80) [null]
+  atribuicao text [null]
+  licenca_nome varchar(120) [null]
+  licenca_url varchar(500) [null]
+  fonte_url varchar(500) [null]
+  ativa boolean [not null]
+  indexes {
+    (codigo) [unique, name: 'uk_fontes_nutricionais_codigo']
+  }
+}
+Table nutrientes {
+  id binary(16) [pk]
+  codigo varchar(50) [not null]
+  nome varchar(100) [not null]
+  unidade varchar(20) [not null]
+  descricao varchar(300) [null]
+  indexes {
+    (codigo) [unique, name: 'uk_nutrientes_codigo']
+  }
+}
+Table alimentos {
+  id binary(16) [pk]
+  proprietario_usuario_id binary(16) [null]
+  fonte_nutricional_id binary(16) [null]
+  identificador_externo varchar(120) [null]
+  nome varchar(180) [not null]
+  marca varchar(120) [null]
+  categoria varchar(80) [null]
+  preparacao varchar(120) [null]
+  base_medida varchar(2) [not null]
+  densidade_g_ml decimal(9,5) [null]
+  status varchar(20) [not null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  excluido_em datetime(6) [null]
+  indexes {
+    (fonte_nutricional_id, identificador_externo) [unique, name: 'uk_alimentos_fonte_externo']
+    (nome) [name: 'idx_alimentos_nome']
+    (marca, nome) [name: 'idx_alimentos_marca_nome']
+    (proprietario_usuario_id) [name: 'idx_alimentos_proprietario']
+  }
+}
+Table alimento_nutrientes {
+  alimento_id binary(16) [pk]
+  nutriente_id binary(16) [pk]
+  quantidade_por_100 decimal(12,4) [not null]
+}
+Table porcoes_alimentos {
+  id binary(16) [pk]
+  alimento_id binary(16) [not null]
+  nome varchar(100) [not null]
+  quantidade_referencia decimal(10,3) [not null]
+  unidade_referencia varchar(30) [not null]
+  equivalente_gramas decimal(10,3) [null]
+  equivalente_ml decimal(10,3) [null]
+  padrao boolean [not null]
+  indexes {
+    (alimento_id, nome) [unique, name: 'uk_porcoes_alimento_nome']
+  }
+}
+Table metas_nutricionais {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  objetivo_usuario_id binary(16) [null]
+  calorias_kcal decimal(9,2) [null]
+  proteinas_g decimal(8,2) [null]
+  carboidratos_g decimal(8,2) [null]
+  gorduras_g decimal(8,2) [null]
+  fibras_g decimal(8,2) [null]
+  origem varchar(30) [not null]
+  vigencia_inicio date [not null]
+  vigencia_fim date [null]
+  observacoes varchar(500) [null]
+  criado_em datetime(6) [not null]
+  indexes {
+    (usuario_id, vigencia_inicio, vigencia_fim) [name: 'idx_metas_nutricionais_usuario_vigencia']
+  }
+}
+Table refeicoes {
+  id binary(16) [pk]
+  usuario_id binary(16) [not null]
+  nome varchar(100) [not null]
+  tipo varchar(30) [not null]
+  consumida_em datetime(6) [not null]
+  fuso_horario_snapshot varchar(64) [not null]
+  observacoes varchar(600) [null]
+  criado_em datetime(6) [not null]
+  atualizado_em datetime(6) [not null]
+  excluido_em datetime(6) [null]
+  indexes {
+    (usuario_id, consumida_em) [name: 'idx_refeicoes_usuario_data']
+    (usuario_id, tipo, consumida_em) [name: 'idx_refeicoes_usuario_tipo_data']
+  }
+}
+Table itens_refeicao {
+  id binary(16) [pk]
+  refeicao_id binary(16) [not null]
+  alimento_id binary(16) [null]
+  nome_alimento_snapshot varchar(180) [not null]
+  marca_snapshot varchar(120) [null]
+  quantidade_informada decimal(10,3) [not null]
+  unidade_informada varchar(30) [not null]
+  gramas_consumidas decimal(10,3) [null]
+  mililitros_consumidos decimal(10,3) [null]
+  calorias_kcal_snapshot decimal(10,3) [not null]
+  proteinas_g_snapshot decimal(10,3) [not null]
+  carboidratos_g_snapshot decimal(10,3) [not null]
+  gorduras_g_snapshot decimal(10,3) [not null]
+  fibras_g_snapshot decimal(10,3) [not null]
+  sodio_mg_snapshot decimal(10,3) [null]
+  outros_nutrientes_snapshot json [null]
+  fonte_nome_snapshot varchar(120) [null]
+  fonte_versao_snapshot varchar(80) [null]
+  referencia_nutricional_snapshot varchar(300) [null]
+  criado_em datetime(6) [not null]
+  indexes {
+    (refeicao_id) [name: 'idx_itens_refeicao_refeicao']
+    (alimento_id) [name: 'idx_itens_refeicao_alimento']
+  }
+}
+Ref fk_perfis_usuario: perfis.usuario_id > usuarios.id
+Ref fk_usuario_papeis_usuario: usuario_papeis.usuario_id > usuarios.id
+Ref fk_usuario_papeis_papel: usuario_papeis.papel_id > papeis.id
+Ref fk_refresh_tokens_usuario: refresh_tokens.usuario_id > usuarios.id
+Ref fk_refresh_tokens_substituto: refresh_tokens.substituido_por_id > refresh_tokens.id
+Ref fk_password_reset_usuario: password_reset_tokens.usuario_id > usuarios.id
+Ref fk_consentimentos_usuario: consentimentos_usuario.usuario_id > usuarios.id
+Ref fk_objetivos_usuario: objetivos_usuario.usuario_id > usuarios.id
+Ref fk_medidas_usuario: medidas_corporais.usuario_id > usuarios.id
+Ref fk_restricoes_usuario: restricoes_alimentares.usuario_id > usuarios.id
+Ref fk_exportacoes_usuario: solicitacoes_exportacao_dados.usuario_id > usuarios.id
+Ref fk_exclusao_usuario: solicitacoes_exclusao_conta.usuario_id > usuarios.id
+Ref fk_grupos_musculares_pai: grupos_musculares.grupo_pai_id > grupos_musculares.id
+Ref fk_exercicios_proprietario: exercicios.proprietario_usuario_id > usuarios.id
+Ref fk_variacoes_exercicio: variacoes_exercicios.exercicio_id > exercicios.id
+Ref fk_variacoes_proprietario: variacoes_exercicios.proprietario_usuario_id > usuarios.id
+Ref fk_variacoes_equipamento_principal: variacoes_exercicios.equipamento_principal_id > equipamentos.id
+Ref fk_variacao_equip_aux_variacao: variacao_equipamentos_auxiliares.variacao_id > variacoes_exercicios.id
+Ref fk_variacao_equip_aux_equipamento: variacao_equipamentos_auxiliares.equipamento_id > equipamentos.id
+Ref fk_variacao_musculos_variacao: variacao_grupos_musculares.variacao_id > variacoes_exercicios.id
+Ref fk_variacao_musculos_grupo: variacao_grupos_musculares.grupo_muscular_id > grupos_musculares.id
+Ref fk_midias_variacao: midias_variacao.variacao_id > variacoes_exercicios.id
+Ref fk_fichas_usuario: fichas_treino.usuario_id > usuarios.id
+Ref fk_dias_ficha: dias_treino.ficha_treino_id > fichas_treino.id
+Ref fk_exercicios_treino_dia: exercicios_treino.dia_treino_id > dias_treino.id
+Ref fk_exercicios_treino_variacao: exercicios_treino.variacao_exercicio_id > variacoes_exercicios.id
+Ref fk_prescricoes_exercicio: prescricoes_series.exercicio_treino_id > exercicios_treino.id
+Ref fk_sessoes_usuario: sessoes_treino.usuario_id > usuarios.id
+Ref fk_sessoes_ficha: sessoes_treino.ficha_treino_id > fichas_treino.id
+Ref fk_sessoes_dia: sessoes_treino.dia_treino_id > dias_treino.id
+Ref fk_exercicios_sessao_sessao: exercicios_sessao.sessao_treino_id > sessoes_treino.id
+Ref fk_exercicios_sessao_exercicio_treino: exercicios_sessao.exercicio_treino_id > exercicios_treino.id
+Ref fk_exercicios_sessao_variacao: exercicios_sessao.variacao_exercicio_id > variacoes_exercicios.id
+Ref fk_prescricoes_sessao_exercicio: prescricoes_sessao.exercicio_sessao_id > exercicios_sessao.id
+Ref fk_series_sessao_exercicio: series_sessao.exercicio_sessao_id > exercicios_sessao.id
+Ref fk_alimentos_proprietario: alimentos.proprietario_usuario_id > usuarios.id
+Ref fk_alimentos_fonte: alimentos.fonte_nutricional_id > fontes_nutricionais.id
+Ref fk_alimento_nutrientes_alimento: alimento_nutrientes.alimento_id > alimentos.id
+Ref fk_alimento_nutrientes_nutriente: alimento_nutrientes.nutriente_id > nutrientes.id
+Ref fk_porcoes_alimento: porcoes_alimentos.alimento_id > alimentos.id
+Ref fk_metas_nutricionais_usuario: metas_nutricionais.usuario_id > usuarios.id
+Ref fk_metas_nutricionais_objetivo: metas_nutricionais.objetivo_usuario_id > objetivos_usuario.id
+Ref fk_refeicoes_usuario: refeicoes.usuario_id > usuarios.id
+Ref fk_itens_refeicao_refeicao: itens_refeicao.refeicao_id > refeicoes.id
+Ref fk_itens_refeicao_alimento: itens_refeicao.alimento_id > alimentos.id
