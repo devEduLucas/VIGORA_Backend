@@ -10,6 +10,7 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - Access token HS256, 15 minutos por padrão; issuer validado.
 - Refresh tokens aleatórios opacos, armazenados como SHA-256; duração padrão 30 dias, rotação sob lock e revogação da família quando há reutilização de token revogado.
 - API stateless. Rotas privadas exigem `Authorization: Bearer <accessToken>`.
+- CORS usa allowlist de origens HTTP(S) exatas via `CORS_ALLOWED_ORIGINS`; curingas, caminhos, credenciais e query strings são recusados. Sem configuração, o acesso cross-origin de browsers permanece desabilitado. Cookies/credenciais CORS não são permitidos.
 - Falhas de login apresentam resposta genérica.
 - Login, cadastro, refresh e recuperação de senha aplicam rate limiting compartilhado via MySQL; os identificadores são armazenados como HMAC-SHA256, nunca como e-mail/IP em texto puro.
 - Limites padrão: login 60/IP e 5 por combinação conta+IP por janela de 15 minutos; cadastro 5/IP por hora; refresh 30/IP por 15 minutos; solicitação de recuperação 5/IP por 15 minutos; conclusão da recuperação 10/IP por 15 minutos.

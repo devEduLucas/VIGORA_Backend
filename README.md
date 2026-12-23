@@ -59,6 +59,7 @@ Pré-requisitos: JDK 21, MySQL 8.4, Git. Crie um schema vazio chamado `vigora_db
 | `JWT_ISSUER` | Não | `vigora-backend` |
 | `JWT_ACCESS_TOKEN_TTL` | Não | `PT15M` |
 | `JWT_REFRESH_TOKEN_TTL` | Não | `P30D` |
+| `CORS_ALLOWED_ORIGINS` | Não | vazio; origens exatas separadas por vírgula |
 | `MAIL_HOST` | Para recuperação | sem padrão |
 | `MAIL_PORT` | Não | `587` |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | Conforme SMTP | sem padrão |
@@ -93,7 +94,7 @@ $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberG
 .mvnw.cmd spring-boot:run
 ```
 
-Nunca versione ou registre o valor de `JWT_SECRET` ou das credenciais SMTP. Em produção, configure-os no secret manager do provedor. Sem SMTP/remetente/URL configurados, o endpoint de solicitação retorna HTTP 503 sem consultar se o e-mail existe.
+Nunca versione ou registre o valor de `JWT_SECRET` ou das credenciais SMTP. Em produção, configure-os no secret manager do provedor. Defina `CORS_ALLOWED_ORIGINS` com as origens exatas do cliente web, separadas por vírgula; curingas não são aceitos e o padrão vazio bloqueia CORS cross-origin. Sem SMTP/remetente/URL configurados, o endpoint de solicitação retorna HTTP 503 sem consultar se o e-mail existe.
 
 ## Endpoints principais
 
@@ -118,7 +119,7 @@ Rotas protegidas exigem `Authorization: Bearer <accessToken>`.
 ./mvnw clean verify
 ```
 
-GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência e ownership, e testes HTTP com MockMvc para autenticação, Problem Details e autorização por permissão. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
+GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência e ownership, e testes HTTP com MockMvc para autenticação, Problem Details, autorização, CORS e um fluxo de cadastro/login/refresh com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
 
 ## Fluxo de contribuição
 
