@@ -57,7 +57,8 @@ jobs:
       - name: Apply versioned SQL migrations
         run: |
           set -euo pipefail
-          for migration in src/main/resources/db/migration/V*.sql; do
+          mapfile -t migrations < <(find src/main/resources/db/migration -maxdepth 1 -type f -name 'V*.sql' -print | sort -V)
+          for migration in "${migrations[@]}"; do
             echo "Applying ${migration}"
             mysql \
               --protocol=TCP \
@@ -94,8 +95,8 @@ jobs:
           test "$role_count" -eq 2
           test "$source_count" -eq 1
           test "$accessory_count" -eq 12
-          test "$permission_count" -eq 12
-          test "$role_permission_count" -eq 21
+          test "$permission_count" -eq 13
+          test "$role_permission_count" -eq 23
 
       - name: Verify official catalog uniqueness
         run: |
