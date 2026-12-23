@@ -2,7 +2,7 @@
 
 API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
 
-> **Estado do repositório:** PRs #4 (módulos MVP) e #5 (recuperação de senha, CORS e testes HTTP) integradas à `main`. Esta branch amplia o CRUD dos catálogos particulares de treino e nutrição. A prontidão de produção ainda depende de configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
+> **Estado do repositório:** PRs #4 (módulos MVP) e #5 (recuperação de senha, CORS e testes HTTP) integradas à `main`. A PR #6 completa o CRUD dos catálogos particulares; esta PR encadeada completa edição/reordenação das fichas, edição de refeições e ciclo de vida das metas nutricionais. A prontidão de produção ainda depende de configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
 
 ## Stack
 
@@ -119,7 +119,7 @@ Rotas protegidas exigem `Authorization: Bearer <accessToken>`.
 ./mvnw clean verify
 ```
 
-GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência, ownership e preservação de snapshots, e testes HTTP com MockMvc para autenticação, Problem Details, autorização, CORS, CRUD particular dos catálogos e fluxo de cadastro/login/refresh com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
+GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência, ownership e preservação de snapshots, e testes HTTP com MockMvc para autenticação, Problem Details, autorização, CORS, CRUD de catálogos, manutenção de fichas, edição de refeições/metas e fluxos de autenticação com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
 
 ## Fluxo de contribuição
 

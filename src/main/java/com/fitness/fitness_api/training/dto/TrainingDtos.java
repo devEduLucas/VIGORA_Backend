@@ -61,6 +61,9 @@ public final class TrainingDtos {
     public record UpdateWorkoutRequest(@NotBlank @Size(max = 140) String name, @Size(max = 600) String description,
                                        @NotNull Boolean active) {}
     public record CreateDayRequest(@NotBlank @Size(max = 100) String name, @Size(max = 500) String notes) {}
+    public record UpdateDayRequest(@NotBlank @Size(max = 100) String name, @Size(max = 500) String notes) {}
+    public record ReorderItemsRequest(@NotEmpty @Size(max = 100) List<@NotNull UUID> orderedIds) {}
+
 
     public record PrescriptionInput(@Min(1) @Max(1000) int order, @Min(0) @Max(1000) Integer repsMin,
                                     @Min(0) @Max(1000) Integer repsMax, @DecimalMin("0.0") @Digits(integer = 5, fraction = 2) BigDecimal targetLoadKg,
@@ -69,6 +72,8 @@ public final class TrainingDtos {
                                     @DecimalMin("0.0") @DecimalMax("10.0") BigDecimal targetRpe, @Size(max = 300) String notes) {}
     public record AddWorkoutExerciseRequest(@NotNull UUID variationId, @Min(0) @Max(7200) Integer defaultRestSeconds,
                                             @Size(max = 500) String notes, @NotEmpty @Size(max = 100) List<@NotNull @Valid PrescriptionInput> prescriptions) {}
+    public record UpdateWorkoutExerciseRequest(@NotNull UUID variationId, @Min(0) @Max(7200) Integer defaultRestSeconds,
+                                               @Size(max = 500) String notes, @NotEmpty @Size(max = 100) List<@NotNull @Valid PrescriptionInput> prescriptions) {}
 
     public record WorkoutSummary(UUID id, String name, String description, boolean active, int version,
                                  Instant createdAt, Instant updatedAt) {}

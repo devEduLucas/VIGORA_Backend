@@ -154,7 +154,20 @@ public class FoodCatalogRepository {
 
     @Transactional
     public boolean updatePrivate(UUID user, UUID foodId, CreateFoodRequest request) {
-        int changed = jdbc.update("""
+        List<Integer> owned = jdbc.query("""
+            SELECT 1 FROM alimentos
+            WHERE id=UUID_TO_BIN(:foodId)
+              AND proprietario_usuario_id=UUID_TO_BIN(:userId)
+              AND status='ATIVO' AND excluido_em IS NULL
+            FOR UPDATE
+            """, new MapSqlParameterSource()
+            .addValue("foodId", foodId.toString())
+            .addValue("userId", user.toString()), (rs, row) -> rs.getInt(1));
+        if (owned.isEmpty()) {
+            return false;
+        }
+
+        jdbc.update("""
             UPDATE alimentos
             SET nome = :name, marca = :brand, categoria = :category, preparacao = :preparation,
                 base_medida = :baseMeasure, densidade_g_ml = :density, atualizado_em = UTC_TIMESTAMP(6)
@@ -166,10 +179,6 @@ public class FoodCatalogRepository {
             .addValue("brand", request.brand()).addValue("category", request.category())
             .addValue("preparation", request.preparation()).addValue("baseMeasure", request.baseMeasure())
             .addValue("density", request.densityGramsPerMl()));
-
-        if (changed != 1) {
-            return false;
-        }
 
         // Historical meal items retain their own immutable nutrient snapshots.
         jdbc.update("DELETE FROM alimento_nutrientes WHERE alimento_id = UUID_TO_BIN(:id)",

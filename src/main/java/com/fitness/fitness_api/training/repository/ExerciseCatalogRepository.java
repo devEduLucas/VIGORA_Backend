@@ -73,14 +73,22 @@ public class ExerciseCatalogRepository {
  }
 
  @Transactional public boolean updatePrivateExercise(UUID u,UUID id,UpdateExerciseRequest r){
-  return jdbc.update("""
+  List<Integer> owned = jdbc.query("""
+   SELECT 1 FROM exercicios
+   WHERE id=UUID_TO_BIN(:id) AND proprietario_usuario_id=UUID_TO_BIN(:u)
+    AND status='ATIVO' AND excluido_em IS NULL FOR UPDATE
+   """,new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString()),
+   (rs,n)->rs.getInt(1));
+  if(owned.isEmpty())return false;
+  jdbc.update("""
    UPDATE exercicios SET nome=:name,slug=:slug,descricao=:description,categoria=:category,
     nivel_dificuldade=:difficulty,atualizado_em=UTC_TIMESTAMP(6)
    WHERE id=UUID_TO_BIN(:id) AND proprietario_usuario_id=UUID_TO_BIN(:u)
     AND status='ATIVO' AND excluido_em IS NULL
    """,new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString())
    .addValue("name",r.name().trim()).addValue("slug",r.slug()).addValue("description",r.description())
-   .addValue("category",r.category()).addValue("difficulty",r.difficulty()))==1;
+   .addValue("category",r.category()).addValue("difficulty",r.difficulty()));
+  return true;
  }
  @Transactional public boolean softDeletePrivateExercise(UUID u,UUID id){
   int changed=jdbc.update("""
@@ -97,7 +105,17 @@ public class ExerciseCatalogRepository {
   return true;
  }
  @Transactional public boolean updatePrivateVariation(UUID u,UUID exerciseId,UUID variationId,UpdateVariationRequest r){
-  int changed=jdbc.update("""
+  List<Integer> owned = jdbc.query("""
+   SELECT 1 FROM variacoes_exercicios v JOIN exercicios parent ON parent.id=v.exercicio_id
+   WHERE v.id=UUID_TO_BIN(:variation) AND v.exercicio_id=UUID_TO_BIN(:exercise)
+    AND v.proprietario_usuario_id=UUID_TO_BIN(:u) AND v.status='ATIVO' AND v.excluido_em IS NULL
+    AND parent.status='ATIVO' AND parent.excluido_em IS NULL
+    AND (parent.proprietario_usuario_id IS NULL OR parent.proprietario_usuario_id=UUID_TO_BIN(:u))
+   FOR UPDATE
+   """,new MapSqlParameterSource().addValue("variation",variationId.toString())
+    .addValue("exercise",exerciseId.toString()).addValue("u",u.toString()),(rs,n)->rs.getInt(1));
+  if(owned.isEmpty())return false;
+  jdbc.update("""
    UPDATE variacoes_exercicios SET nome=:name,slug=:slug,descricao=:description,
     instrucoes_execucao=:instructions,nivel_dificuldade=:difficulty,
     equipamento_principal_id=UUID_TO_BIN(:equipment),atualizado_em=UTC_TIMESTAMP(6)
@@ -114,7 +132,6 @@ public class ExerciseCatalogRepository {
    .addValue("name",r.name().trim()).addValue("slug",r.slug()).addValue("description",r.description())
    .addValue("instructions",r.instructions()).addValue("difficulty",r.difficulty())
    .addValue("equipment",r.mainEquipmentId().toString()));
-  if(changed!=1)return false;
   jdbc.update("DELETE FROM variacao_grupos_musculares WHERE variacao_id=UUID_TO_BIN(:id)",
    Map.of("id",variationId.toString()));
   jdbc.update("DELETE FROM variacao_equipamentos_auxiliares WHERE variacao_id=UUID_TO_BIN(:id)",

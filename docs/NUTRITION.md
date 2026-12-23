@@ -54,20 +54,23 @@ Macros e energia são multiplicados pela quantidade equivalente na unidade-base 
 | GET | `/api/v1/nutrition/meals?page=0&size=20&from=&to=` | `NUTRITION_READ` |
 | GET | `/api/v1/nutrition/meals/{id}` | `NUTRITION_READ` |
 | POST | `/api/v1/nutrition/meals` | `NUTRITION_WRITE` |
+| PUT | `/api/v1/nutrition/meals/{id}` | `NUTRITION_WRITE` |
 | DELETE | `/api/v1/nutrition/meals/{id}` | `NUTRITION_WRITE` |
 
-Cada item preserva nome/marca, quantidade, unidade, gramas/ml quando conhecidos, energia, macros, sódio, outros nutrientes, nutrientes ausentes e referência da fonte. Alterações futuras no catálogo não alteram o histórico alimentar. A exclusão da refeição é lógica.
+Cada item preserva nome/marca, quantidade, unidade, gramas/ml quando conhecidos, energia, macros, sódio, outros nutrientes, nutrientes ausentes e referência da fonte. Alterações futuras no catálogo não alteram o histórico alimentar. O PUT de refeição é uma substituição completa: recalcula e substitui os snapshots dos itens de forma atômica, mantendo o fuso horário original da gravação. A exclusão da refeição é lógica.
 
 ## Metas e resumo diário
 
 | Método | Rota | Permissão |
 |---|---|---|
 | POST | `/api/v1/nutrition/goals` | `NUTRITION_WRITE` |
+| PUT | `/api/v1/nutrition/goals/{id}` | `NUTRITION_WRITE` |
+| PATCH | `/api/v1/nutrition/goals/{id}/end` | `NUTRITION_WRITE` |
 | GET | `/api/v1/nutrition/goals/current?date=2026-12-23` | `NUTRITION_READ` |
 | GET | `/api/v1/nutrition/summary/daily?date=2026-12-23` | `NUTRITION_READ` |
 
-Metas aceitam kcal, proteínas, carboidratos, gorduras e fibras, com início/fim de vigência. Sobreposição de períodos é impedida sob lock transacional por usuário. O resumo diário usa o fuso do perfil para calcular o intervalo civil local e então agrega por instantes.
+Metas aceitam kcal, proteínas, carboidratos, gorduras e fibras, com início/fim de vigência. POST e PUT verificam sobreposição de períodos sob lock transacional por usuário. O PATCH de encerramento define a data final, exige que ela não anteceda o início e também verifica conflitos. O resumo diário usa o fuso do perfil para calcular o intervalo civil local e então agrega por instantes.
 
 ## Limitações conhecidas
 
-Ainda não há importador administrativo em runtime, inclusão de porções personalizadas em alimento global, edição de refeições, fechamento/edição de metas, relatório avançado de micronutrientes, barcode/Open Food Facts ou recomendações alimentares. As sugestões com IA e planejamento alimentar continuam fora do MVP.
+Ainda não há importador administrativo em runtime, inclusão de porções personalizadas em alimento global, histórico paginado de metas, relatório avançado de micronutrientes, barcode/Open Food Facts ou recomendações alimentares. As sugestões com IA e planejamento alimentar continuam fora do MVP.

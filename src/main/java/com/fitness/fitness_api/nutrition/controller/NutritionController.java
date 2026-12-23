@@ -85,6 +85,15 @@ public class NutritionController {
         return service.createMeal(userId(jwt), request);
     }
 
+    @PutMapping("/meals/{id}")
+    @PreAuthorize("hasAuthority('NUTRITION_WRITE')")
+    public MealDetail updateMeal(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody CreateMealRequest request) {
+        return service.updateMeal(userId(jwt), id, request);
+    }
+
     @GetMapping("/meals/{id}")
     @PreAuthorize("hasAuthority('NUTRITION_READ')")
     public MealDetail meal(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
@@ -103,6 +112,24 @@ public class NutritionController {
     @PreAuthorize("hasAuthority('NUTRITION_WRITE')")
     public Goal createGoal(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody GoalRequest request) {
         return service.createGoal(userId(jwt), request);
+    }
+
+    @PutMapping("/goals/{id}")
+    @PreAuthorize("hasAuthority('NUTRITION_WRITE')")
+    public Goal updateGoal(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody GoalRequest request) {
+        return service.updateGoal(userId(jwt), id, request);
+    }
+
+    @PatchMapping("/goals/{id}/end")
+    @PreAuthorize("hasAuthority('NUTRITION_WRITE')")
+    public Goal endGoal(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody GoalEndRequest request) {
+        return service.endGoal(userId(jwt), id, request);
     }
 
     @GetMapping("/goals/current")
