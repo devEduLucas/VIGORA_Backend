@@ -12,8 +12,9 @@ public class AccountService {
  public AccountService(AccountRepository repository,PasswordEncoder encoder){this.repository=repository;this.encoder=encoder;}
  public Map<String,Object> export(UUID u){Map<String,Object> data=repository.export(u);if(data.get("user")==null||((java.util.List<?>)data.get("user")).isEmpty())throw ApiException.notFound("USER_NOT_FOUND","Usuário não encontrado.");data.put("exportedAt",java.time.Instant.now().toString());data.put("formatVersion","1.0");return data;}
  @Transactional public void delete(UUID u,String password){
-  String hash=repository.passwordHash(u);if(hash==null)throw ApiException.notFound("USER_NOT_FOUND","Usuário não encontrado.");
+  String hash=repository.passwordHash(u);
+  if(hash==null)throw ApiException.notFound("USER_NOT_FOUND","Usuário não encontrado.");
   if(!encoder.matches(password,hash))throw ApiException.forbidden("PASSWORD_CONFIRMATION_FAILED","A senha informada não confere.");
-  repository.delete(u);
+  if(!repository.delete(u))throw ApiException.notFound("USER_NOT_FOUND","Usuário não encontrado.");
  }
 }
