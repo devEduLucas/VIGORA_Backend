@@ -146,12 +146,6 @@ class PasswordResetServiceTest {
     @Test
     void rejectsPasswordsLongerThanBcryptByteLimit() {
         String rawToken = "C".repeat(43);
-        when(resetRepository.findByHashForUpdate(sha256(rawToken))).thenReturn(Optional.of(
-            new PasswordResetToken(
-                UUID.randomUUID(), UUID.randomUUID(), LocalDateTime.now(ZoneOffset.UTC).plusMinutes(10),
-                null, UsuarioStatus.ATIVO.name()
-            )
-        ));
         String tooLongInUtf8 = "á".repeat(37);
 
         ApiException exception = assertThrows(ApiException.class, () ->
@@ -160,6 +154,7 @@ class PasswordResetServiceTest {
 
         assertEquals(74, tooLongInUtf8.getBytes(StandardCharsets.UTF_8).length);
         assertEquals("INVALID_PASSWORD", exception.getCode());
+        verify(resetRepository, never()).findByHashForUpdate(anyString());
         verify(passwordEncoder, never()).encode(anyString());
     }
 
