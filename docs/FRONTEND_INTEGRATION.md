@@ -69,7 +69,10 @@ Response `AuthResponse`:
   "refreshToken": "<opaque-token>",
   "usuario": {
     "id": "<uuid>",
-    "..."
+    "nomeCompleto": "Nome Sobrenome",
+    "email": "pessoa@example.com",
+    "papeis": ["USER"],
+    "permissoes": ["USER_READ_SELF"]
   }
 }
 ```
@@ -86,7 +89,11 @@ Response `AuthResponse`:
 
 ## 2. Conta e perfil
 
-- `GET /api/v1/users/me`: perfil autenticado.
+- `GET /api/v1/users/me/profile` e `PUT /api/v1/users/me/profile`: leitura/atualização de data de nascimento, altura, atividade e fuso horário.
+- `GET/POST /api/v1/users/me/measures`: histórico paginado e criação de medidas corporais.
+- `GET/POST /api/v1/users/me/objectives` e `PATCH /api/v1/users/me/objectives/{id}/status`: objetivos pessoais.
+- `GET/POST /api/v1/users/me/restrictions` e `DELETE /api/v1/users/me/restrictions/{id}`: restrições/preferências alimentares.
+- `GET/POST /api/v1/users/me/consents` e `DELETE /api/v1/users/me/consents/{id}`: registro/revogação de consentimentos.
 - `GET /api/v1/users/me/export`: download `vigora-data-export.json` com os dados pessoais exportáveis; não inclui hash de senha nem tokens de autenticação.
 - `DELETE /api/v1/users/me`: exige body `{"password":"senha atual"}`; response HTTP 204.
 
