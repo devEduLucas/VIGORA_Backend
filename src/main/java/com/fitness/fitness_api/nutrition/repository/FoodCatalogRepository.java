@@ -45,7 +45,7 @@ public class FoodCatalogRepository {
     }
 
     public Optional<FoodDetail> find(UUID user, UUID foodId) {
-        List<FoodDetail> rows = jdbc.query("""
+        List<FoodRow> rows = jdbc.query("""
             SELECT BIN_TO_UUID(a.id) id, a.nome, a.marca, a.categoria, a.preparacao, a.base_medida,
                    a.densidade_g_ml, (a.proprietario_usuario_id IS NOT NULL) custom,
                    f.nome source_name, f.versao_base, f.atribuicao
@@ -54,22 +54,28 @@ public class FoodCatalogRepository {
             WHERE a.id = UUID_TO_BIN(:foodId) AND a.status = 'ATIVO' AND a.excluido_em IS NULL
               AND (a.proprietario_usuario_id IS NULL OR a.proprietario_usuario_id = UUID_TO_BIN(:userId))
             """, new MapSqlParameterSource().addValue("foodId", foodId.toString()).addValue("userId", user.toString()),
-            (rs, row) -> {
-                List<NutrientValue> nutrientValues = nutrients(foodId);
-                Set<String> present = new HashSet<>();
-                nutrientValues.forEach(nutrient -> present.add(nutrient.code()));
-                List<String> missing = allNutrientCodes().stream()
-                    .filter(code -> !present.contains(code)).toList();
+            (rs, row) -> new FoodRow(
+                UUID.fromString(rs.getString("id")), rs.getString("nome"), rs.getString("marca"),
+                rs.getString("categoria"), rs.getString("preparacao"), rs.getString("base_medida"),
+                rs.getBigDecimal("densidade_g_ml"), rs.getBoolean("custom"), rs.getString("source_name"),
+                rs.getString("versao_base"), rs.getString("atribuicao")
+            ));
 
-                return new FoodDetail(
-                    UUID.fromString(rs.getString("id")), rs.getString("nome"), rs.getString("marca"),
-                    rs.getString("categoria"), rs.getString("preparacao"), rs.getString("base_medida"),
-                    rs.getBigDecimal("densidade_g_ml"), rs.getBoolean("custom"), rs.getString("source_name"),
-                    rs.getString("versao_base"), rs.getString("atribuicao"), nutrientValues,
-                    portions(foodId), missing
-                );
-            });
-        return rows.stream().findFirst();
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+
+        FoodRow food = rows.get(0);
+        List<NutrientValue> nutrientValues = nutrients(foodId);
+        Set<String> present = new HashSet<>();
+        nutrientValues.forEach(nutrient -> present.add(nutrient.code()));
+        List<String> missing = allNutrientCodes().stream().filter(code -> !present.contains(code)).toList();
+
+        return Optional.of(new FoodDetail(
+            food.id(), food.name(), food.brand(), food.category(), food.preparation(), food.baseMeasure(),
+            food.density(), food.custom(), food.sourceName(), food.sourceVersion(), food.attribution(),
+            nutrientValues, portions(foodId), missing
+        ));
     }
 
     private List<NutrientValue> nutrients(UUID foodId) {
@@ -159,4 +165,8 @@ public class FoodCatalogRepository {
         return jdbc.queryForObject("SELECT fuso_horario FROM usuarios WHERE id = UUID_TO_BIN(:userId)",
             Map.of("userId", user.toString()), String.class);
     }
+
+    private record FoodRow(UUID id, String name, String brand, String category, String preparation,
+                           String baseMeasure, java.math.BigDecimal density, boolean custom,
+                           String sourceName, String sourceVersion, String attribution) {}
 }
