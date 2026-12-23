@@ -10,7 +10,7 @@ Este documento define o fluxo de trabalho para manter histórico Git, branches, 
 - Manter commits pequenos, claros e revisáveis.
 - Executar build e testes pertinentes antes de abrir PR.
 - Não versionar secrets, arquivos locais, dumps de banco ou dados pessoais.
-- Usar git add <arquivo> explicitamente; evitar adicionar indiscriminadamente todo o diretório.
+- Usar git add caminho/do/arquivo explicitamente; evitar adicionar indiscriminadamente todo o diretório.
 
 ## 2. Branches
 
