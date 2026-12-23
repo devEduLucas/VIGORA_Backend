@@ -170,8 +170,17 @@ public class MealRepository {
     }
 
     private static boolean hasMissingNutrients(MealItem item) {
-        String json = item.missingNutrients();
-        return json != null && !json.isBlank() && !"[]".equals(json.trim());
+        return item.missingNutrients() != null && !item.missingNutrients().isEmpty();
+    }
+
+    private static List<String> parseMissingNutrients(String json) {
+        if (json == null || json.isBlank() || "[]".equals(json.trim())) {
+            return List.of();
+        }
+        return Arrays.stream(json.substring(1, json.length() - 1).split(","))
+            .map(value -> value.trim().replace("\\\"", ""))
+            .filter(value -> !value.isBlank())
+            .toList();
     }
 
     private static UUID uuidOrNull(String value) {

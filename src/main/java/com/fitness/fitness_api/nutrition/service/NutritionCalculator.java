@@ -63,7 +63,9 @@ public final class NutritionCalculator {
         BigDecimal factor = baseQuantity.divide(new BigDecimal("100"), 10, RoundingMode.HALF_UP);
         BigDecimal calories = scaled(values.get("ENERGY_KCAL"), factor);
         BigDecimal protein = scaled(values.get("PROTEIN_G"), factor);
-        BigDecimal carbohydrates = scaled(values.get("CARBOHYDRATE_G"), factor);
+        BigDecimal rawCarbohydrates = values.get("CARBOHYDRATE_G");
+        boolean invalidSourceCarbohydrates = rawCarbohydrates != null && rawCarbohydrates.signum() < 0;
+        BigDecimal carbohydrates = invalidSourceCarbohydrates ? null : scaled(rawCarbohydrates, factor);
         BigDecimal fat = scaled(values.get("TOTAL_FAT_G"), factor);
         BigDecimal fiber = scaled(values.get("FIBER_G"), factor);
         BigDecimal sodium = scaled(values.get("SODIUM_MG"), factor);
@@ -75,7 +77,10 @@ public final class NutritionCalculator {
             }
         });
 
-        List<String> missing = food.missingNutrients() == null ? List.of() : food.missingNutrients();
+        List<String> missing = new ArrayList<>(food.missingNutrients() == null ? List.of() : food.missingNutrients());
+        if (invalidSourceCarbohydrates && !missing.contains("CARBOHYDRATE_G")) {
+            missing.add("CARBOHYDRATE_G");
+        }
         return new Calculated(
             round(grams), round(milliliters), calories, protein, carbohydrates, fat, fiber, sodium,
             extras.isEmpty() ? null : toJsonObject(extras),

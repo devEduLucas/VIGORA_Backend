@@ -53,6 +53,17 @@ class NutritionCalculatorTest {
         assertNull(result.carbs());
     }
 
+    @Test void treatsNegativeTacoCarbohydrateArtifactAsUnknownForConsumption() {
+        FoodDetail food = new FoodDetail(UUID.randomUUID(), "Source row", null, null, null, "G", null, false,
+            "TACO", "4a edição", null,
+            List.of(new NutrientValue("ENERGY_KCAL", "Energy", "kcal", new BigDecimal("50")),
+                    new NutrientValue("CARBOHYDRATE_G", "Carbs", "g", new BigDecimal("-0.0267"))),
+            List.of(), List.of());
+        var result = NutritionCalculator.calculate(food, null, new BigDecimal("100"), "G");
+        assertNull(result.carbs());
+        assertTrue(result.missingNutrientsJson().contains("CARBOHYDRATE_G"));
+    }
+
     @Test void convertsMlToGramsOnlyWhenDensityExists() {
         assertEquals(new BigDecimal("200.000"),
             NutritionCalculator.calculate(food("G", new BigDecimal("1.0")), null, new BigDecimal("200"), "ML").grams());

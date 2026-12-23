@@ -61,7 +61,7 @@ public final class NutritionDtos {
     public record MealItem(UUID id, UUID foodId, String foodName, String brand, BigDecimal quantity, String unit,
                            BigDecimal grams, BigDecimal milliliters, BigDecimal caloriesKcal, BigDecimal proteinGrams,
                            BigDecimal carbohydrateGrams, BigDecimal fatGrams, BigDecimal fiberGrams, BigDecimal sodiumMg,
-                           String otherNutrients, String missingNutrients, String sourceName, String sourceVersion) {}
+                           String otherNutrients, List<String> missingNutrients, String sourceName, String sourceVersion) {}
     public record MealSummary(UUID id, String name, String type, Instant consumedAt, int itemCount,
                               BigDecimal caloriesKcal, int incompleteNutritionItems) {}
     public record MealDetail(UUID id, String name, String type, Instant consumedAt, String timeZone, String notes,
