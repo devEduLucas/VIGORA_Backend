@@ -92,7 +92,7 @@ public class MealRepository {
                 rs.getBigDecimal("calorias_kcal_snapshot"), rs.getBigDecimal("proteinas_g_snapshot"),
                 rs.getBigDecimal("carboidratos_g_snapshot"), rs.getBigDecimal("gorduras_g_snapshot"),
                 rs.getBigDecimal("fibras_g_snapshot"), rs.getBigDecimal("sodio_mg_snapshot"),
-                rs.getString("outros_nutrientes_snapshot"), rs.getString("nutrientes_ausentes_snapshot"),
+                rs.getString("outros_nutrientes_snapshot"), parseMissingNutrients(rs.getString("nutrientes_ausentes_snapshot")),
                 rs.getString("fonte_nome_snapshot"), rs.getString("fonte_versao_snapshot")
             ));
 
