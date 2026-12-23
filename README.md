@@ -2,7 +2,7 @@
 
 API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
 
-> **Estado desta branch:** implementação do MVP ampliada e em revisão na [PR #4](https://github.com/devEduLucas/VIGORA_Backend/pull/4). A PR permanece como rascunho e não foi mesclada. As migrations V1–V13 passaram pela aplicação automatizada em MySQL 8.4; consulte os checks na PR antes do merge.
+> **Estado desta branch:** implementação do MVP ampliada e em revisão na [PR #4](https://github.com/devEduLucas/VIGORA_Backend/pull/4). A PR permanece como rascunho e não foi mesclada. As migrations V1–V14 passaram pela aplicação automatizada em MySQL 8.4; consulte os checks na PR antes do merge.
 
 ## Stack
 
@@ -15,7 +15,7 @@ API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricion
 | Spring JDBC | consultas/transações dos agregados de treino e nutrição |
 | Jakarta Bean Validation | validação de entrada |
 | MySQL | 8.4 |
-| Flyway | migrations V1–V13 |
+| Flyway | migrations V1–V14 |
 | JUnit 5 / Mockito | testes |
 | Maven Wrapper | build e verificação |
 | Spring Boot Actuator | health checks |
@@ -44,7 +44,7 @@ IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Fa
 
 V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos.
 
-Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V13 na ordem numérica em MySQL 8.4 e verifica a contagem dos dados oficiais.
+Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V14 na ordem numérica em MySQL 8.4 e verifica a contagem dos dados oficiais.
 
 ## Configuração local
 

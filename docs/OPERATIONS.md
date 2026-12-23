@@ -20,7 +20,7 @@ Gere `JWT_SECRET` localmente com `openssl rand -base64 32` ou com `[Convert]::To
 ## Banco
 
 - Alvo: MySQL 8.4.
-- Flyway executa V1–V13 em ordem numérica.
+- Flyway executa V1–V14 em ordem numérica.
 - `ddl-auto=validate`, `open-in-view=false) e timezone JDBC/Hibernate UTC.
 - O banco de produção deve aceitar conexões apenas do backend e de operadores autorizados.
 - Backups automatizados, retenção, criptografia e restauração de teste devem estar configurados no provedor.
@@ -30,7 +30,7 @@ Gere `JWT_SECRET` localmente com `openssl rand -base64 32` ou com `[Convert]::To
 
 Workflow `Backend CI`: Maven `clean verify), Java 21 e serviço MySQL 8.4.
 
-Workflow `Database migrations`: cria banco vazio MySQL 8.4, aplica V1–V13 e verifica schema, catálogo, unicidade, sessão ativa e ordem transacional de exclusão.
+Workflow `Database migrations`: cria banco vazio MySQL 8.4, aplica V1–V14 e verifica schema, catálogo, unicidade, sessão ativa e ordem transacional de exclusão.
 
 Comandos:
 

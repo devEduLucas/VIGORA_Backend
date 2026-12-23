@@ -16,7 +16,7 @@ A busca é paginada e retorna alimentos oficiais ou pertencentes ao usuário. Al
 
 ## Catálogo oficial TACO
 
-As migrations V12/V13 importam **597 alimentos** e **19.694 valores de nutrientes** da Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revista/ampliada, NEPA/UNICAMP (2011). A fonte inclui a tabela de composição e o subconjunto de ácidos graxos disponível para 423 alimentos. A fonte de origem, versão e atribuição acompanham os itens.
+A migration V14 amplia o campo de atribuição guardado em cada item da refeição para preservar a referência completa da fonte. As migrations V12/V13 importam **597 alimentos** e **19.694 valores de nutrientes** da Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revista/ampliada, NEPA/UNICAMP (2011). A fonte inclui a tabela de composição e o subconjunto de ácidos graxos disponível para 423 alimentos. A fonte de origem, versão e atribuição acompanham os itens.
 
 Referência bibliográfica a manter na interface e documentação:
 NEPA/UNICAMP. *Tabela Brasileira de Composição de Alimentos (TACO)*. 4. ed. rev. e ampl. Campinas: NEPA-UNICAMP, 2011. Fonte primária e publicações: https://nepa.unicamp.br/publicacoes/.
