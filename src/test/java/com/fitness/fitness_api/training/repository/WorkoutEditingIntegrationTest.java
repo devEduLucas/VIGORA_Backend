@@ -9,6 +9,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class WorkoutEditingIntegrationTest {
 
     @Autowired private WorkoutRepository workouts;
+    @Autowired private TrainingSessionRepository sessions;
     @Autowired private JdbcTemplate jdbc;
 
     @Test
@@ -90,6 +92,80 @@ class WorkoutEditingIntegrationTest {
         assertEquals(new BigDecimal("42.50"),
             editedDay.exercises().get(0).prescriptions().getFirst().targetLoadKg());
         assertTrue(updated.version() > beforeEdit.version());
+    }
+
+    @Test
+    @Transactional
+    void editingAWorkoutDoesNotRewriteSnapshotsOfAnExistingSession() {
+        UUID owner = createUser("workout-snapshot-owner");
+        List<UUID> variations = jdbc.query("""
+            SELECT BIN_TO_UUID(id) FROM variacoes_exercicios
+            WHERE proprietario_usuario_id IS NULL AND status='ATIVO' AND excluido_em IS NULL
+            ORDER BY nome LIMIT 2
+            """, (rs, row) -> UUID.fromString(rs.getString(1)));
+        assertEquals(2, variations.size());
+
+        UUID workoutId = workouts.create(owner, new CreateWorkoutRequest("Original workout", "Original description"));
+        UUID dayId = workouts.createDay(owner, workoutId, new CreateDayRequest("Original day", "Original notes"));
+        UUID plannedExerciseId = workouts.addExercise(owner, dayId, exercise(variations.get(0), 1, 8, 10));
+
+        UUID sessionId = UUID.randomUUID();
+        UUID sessionExerciseId = UUID.randomUUID();
+        UUID setId = UUID.randomUUID();
+        sessions.lockUser(owner);
+        SessionSyncRequest sessionRequest = new SessionSyncRequest(
+            sessionId, workoutId, dayId, "America/Sao_Paulo",
+            Instant.parse("2026-12-23T10:00:00Z"), "Historical session",
+            List.of(new SessionExerciseInput(
+                sessionExerciseId, plannedExerciseId, variations.get(0), 1,
+                null, null, "Session exercise snapshot",
+                List.of(new SessionSetInput(
+                    setId, 1, "NORMAL", 9, new BigDecimal("27.50"), 90,
+                    null, null, new BigDecimal("7.0"), null, null, "Completed set"
+                ))
+            ))
+        );
+        sessions.create(owner, sessionRequest, "snapshot-integrity-test");
+
+        SessionDetail before = sessions.find(owner, sessionId);
+        assertNotNull(before);
+        assertEquals("Original workout", before.workoutName());
+        assertEquals("Original day", before.dayName());
+        assertEquals("Session exercise snapshot", before.exercises().getFirst().notes());
+        assertEquals(new BigDecimal("25.00"),
+            before.exercises().getFirst().prescriptions().getFirst().targetLoadKg());
+
+        assertTrue(workouts.update(owner, workoutId,
+            new UpdateWorkoutRequest("Renamed workout", "Changed description", true)));
+        assertEquals(workoutId, workouts.updateDay(owner, dayId,
+            new UpdateDayRequest("Renamed day", "Changed notes")));
+        assertEquals(workoutId, workouts.updateWorkoutExercise(owner, plannedExerciseId,
+            new UpdateWorkoutExerciseRequest(
+                variations.get(1), 120, "Current plan only",
+                List.of(new PrescriptionInput(1, 6, 8, new BigDecimal("42.50"), 120,
+                    null, null, new BigDecimal("8.0"), "New plan prescription"))
+            )
+        ));
+
+        SessionDetail after = sessions.find(owner, sessionId);
+        assertEquals("Original workout", after.workoutName());
+        assertEquals("Original day", after.dayName());
+        assertEquals(variations.get(0), after.exercises().getFirst().variationId());
+        assertEquals(before.exercises().getFirst().exerciseNameSnapshot(),
+            after.exercises().getFirst().exerciseNameSnapshot());
+        assertEquals(before.exercises().getFirst().variationNameSnapshot(),
+            after.exercises().getFirst().variationNameSnapshot());
+        assertEquals("Session exercise snapshot", after.exercises().getFirst().notes());
+        assertEquals(new BigDecimal("25.00"),
+            after.exercises().getFirst().prescriptions().getFirst().targetLoadKg());
+        assertEquals(new BigDecimal("27.50"),
+            after.exercises().getFirst().sets().getFirst().loadKg());
+
+        Integer plannedReferenceCount = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM exercicios_sessao
+            WHERE id=UUID_TO_BIN(?) AND exercicio_treino_id=UUID_TO_BIN(?)
+            """, Integer.class, sessionExerciseId.toString(), plannedExerciseId.toString());
+        assertEquals(1, plannedReferenceCount);
     }
 
     private UUID createUser(String prefix) {
