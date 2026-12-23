@@ -52,8 +52,8 @@ class PrivateFoodLifecycleIntegrationTest {
 
         FoodDetail updatedFood = foods.find(owner, foodId).orElseThrow();
         assertEquals("Private oats updated", updatedFood.name());
-        assertEquals(new BigDecimal("250.0000"), updatedFood.nutrients().stream()
-            .filter(n -> "ENERGY_KCAL".equals(n.code())).findFirst().orElseThrow().quantityPer100());
+        assertEquals(0, new BigDecimal("250").compareTo(updatedFood.nutrients().stream()
+            .filter(n -> "ENERGY_KCAL".equals(n.code())).findFirst().orElseThrow().quantityPer100()));
 
         MealDetail historicalMeal = meals.find(owner, mealId).orElseThrow();
         assertEquals("Private oats", historicalMeal.items().getFirst().foodName());
