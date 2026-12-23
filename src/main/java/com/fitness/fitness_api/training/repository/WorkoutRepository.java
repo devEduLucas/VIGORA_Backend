@@ -77,8 +77,23 @@ public class WorkoutRepository {
   return id;
  }
  @Transactional public boolean update(UUID u,UUID id,UpdateWorkoutRequest r){
-  return jdbc.update("UPDATE fichas_treino SET nome=:n,descricao=:d,ativa=:a,versao=versao+1 WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL",
-   new MapSqlParameterSource().addValue("n",r.name().trim()).addValue("d",r.description()).addValue("a",r.active()).addValue("id",id.toString()).addValue("u",u.toString()))==1;
+  MapSqlParameterSource p=new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString());
+  List<WorkoutState> rows=jdbc.query("""
+   SELECT nome,descricao,ativa FROM fichas_treino
+   WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL
+   FOR UPDATE
+   """,p,(rs,n)->new WorkoutState(rs.getString("nome"),rs.getString("descricao"),rs.getBoolean("ativa")));
+  if(rows.isEmpty())return false;
+  WorkoutState current=rows.getFirst();
+  String name=r.name().trim();
+  if(Objects.equals(current.name(),name)&&Objects.equals(current.description(),r.description())
+      &&current.active()==r.active())return true;
+  return jdbc.update("""
+   UPDATE fichas_treino SET nome=:name,descricao=:description,ativa=:active,
+    versao=versao+1,atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL
+   """,new MapSqlParameterSource().addValue("name",name).addValue("description",r.description())
+    .addValue("active",r.active()).addValue("id",id.toString()).addValue("u",u.toString()))==1;
  }
  @Transactional public boolean delete(UUID u,UUID id){
   return jdbc.update("UPDATE fichas_treino SET excluido_em=CURRENT_TIMESTAMP(6),ativa=FALSE,versao=versao+1 WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL",
@@ -171,13 +186,22 @@ public class WorkoutRepository {
  public UUID updateDay(UUID userId, UUID dayId, UpdateDayRequest request) {
   UUID workoutId = lockDay(userId, dayId);
   if (workoutId == null) return null;
+  List<DayState> rows=jdbc.query("""
+   SELECT nome,observacoes FROM dias_treino
+   WHERE id=UUID_TO_BIN(:dayId) AND ficha_treino_id=UUID_TO_BIN(:workoutId)
+   FOR UPDATE
+   """,new MapSqlParameterSource().addValue("dayId",dayId.toString())
+    .addValue("workoutId",workoutId.toString()),
+   (rs,n)->new DayState(rs.getString("nome"),rs.getString("observacoes")));
+  if(rows.isEmpty())return null;
+  String name=request.name().trim();
+  DayState current=rows.getFirst();
+  if(Objects.equals(current.name(),name)&&Objects.equals(current.notes(),request.notes()))return workoutId;
   jdbc.update("""
-   UPDATE dias_treino SET nome=:name, observacoes=:notes, atualizado_em=UTC_TIMESTAMP(6)
-   WHERE id=UUID_TO_BIN(:dayId)
-   """, new MapSqlParameterSource()
-   .addValue("name", request.name().trim())
-   .addValue("notes", request.notes())
-   .addValue("dayId", dayId.toString()));
+   UPDATE dias_treino SET nome=:name,observacoes=:notes,atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:dayId) AND ficha_treino_id=UUID_TO_BIN(:workoutId)
+   """,new MapSqlParameterSource().addValue("name",name).addValue("notes",request.notes())
+    .addValue("dayId",dayId.toString()).addValue("workoutId",workoutId.toString()));
   incrementWorkoutVersion(workoutId);
   return workoutId;
  }
@@ -191,6 +215,7 @@ public class WorkoutRepository {
    """, Map.of("workoutId", workoutId.toString()),
    (rs, row) -> UUID.fromString(rs.getString(1)));
   if (!sameMembers(currentIds, orderedIds) || currentIds.size() > 100) return false;
+  if (currentIds.equals(orderedIds)) return true;
   if (orderedIds.isEmpty()) return true;
   jdbc.update("""
    UPDATE dias_treino SET ordem=ordem+10000
@@ -211,8 +236,9 @@ public class WorkoutRepository {
 
  @Transactional
  public UUID updateWorkoutExercise(UUID userId, UUID exerciseId, UpdateWorkoutExerciseRequest request) {
-  List<UUID> workoutIds = jdbc.query("""
-   SELECT BIN_TO_UUID(w.id)
+  List<PlannedExerciseState> rows = jdbc.query("""
+   SELECT BIN_TO_UUID(w.id) workout_id,BIN_TO_UUID(et.variacao_exercicio_id) variation_id,
+          et.descanso_padrao_segundos default_rest,et.observacoes notes
    FROM exercicios_treino et
    JOIN dias_treino d ON d.id=et.dia_treino_id
    JOIN fichas_treino w ON w.id=d.ficha_treino_id
@@ -223,26 +249,44 @@ public class WorkoutRepository {
    """, new MapSqlParameterSource()
    .addValue("exerciseId", exerciseId.toString())
    .addValue("userId", userId.toString()),
-   (rs, row) -> UUID.fromString(rs.getString(1)));
-  if (workoutIds.isEmpty()) return null;
-  UUID workoutId = workoutIds.getFirst();
-  if (!variationVisible(userId, request.variationId())) return null;
+   (rs, row) -> new PlannedExerciseState(
+    UUID.fromString(rs.getString("workout_id")),
+    UUID.fromString(rs.getString("variation_id")),
+    (Integer)rs.getObject("default_rest"),
+    rs.getString("notes")));
+  if (rows.isEmpty()) return null;
+  PlannedExerciseState current=rows.getFirst();
+  UUID workoutId=current.workoutId();
 
-  jdbc.update("""
-   UPDATE exercicios_treino
-   SET variacao_exercicio_id=UUID_TO_BIN(:variationId),
-       descanso_padrao_segundos=:defaultRest,
-       observacoes=:notes
-   WHERE id=UUID_TO_BIN(:exerciseId)
-   """, new MapSqlParameterSource()
-   .addValue("variationId", request.variationId().toString())
-   .addValue("defaultRest", request.defaultRestSeconds())
-   .addValue("notes", request.notes())
-   .addValue("exerciseId", exerciseId.toString()));
+  boolean variationChanged=!current.variationId().equals(request.variationId());
+  if (variationChanged && !variationVisible(userId, request.variationId())) return null;
 
-  jdbc.update("DELETE FROM prescricoes_series WHERE exercicio_treino_id=UUID_TO_BIN(:id)",
-   Map.of("id", exerciseId.toString()));
-  insertPrescriptions(exerciseId, request.prescriptions());
+  List<PrescriptionInput> currentPrescriptions=prescriptions(exerciseId);
+  boolean prescriptionsChanged=!samePrescriptions(currentPrescriptions,request.prescriptions());
+  boolean exerciseChanged=variationChanged
+      || !Objects.equals(current.defaultRestSeconds(),request.defaultRestSeconds())
+      || !Objects.equals(current.notes(),request.notes());
+  if(!exerciseChanged&&!prescriptionsChanged)return workoutId;
+
+  if(exerciseChanged){
+   jdbc.update("""
+    UPDATE exercicios_treino
+    SET variacao_exercicio_id=UUID_TO_BIN(:variationId),
+        descanso_padrao_segundos=:defaultRest,
+        observacoes=:notes
+    WHERE id=UUID_TO_BIN(:exerciseId)
+    """, new MapSqlParameterSource()
+    .addValue("variationId", request.variationId().toString())
+    .addValue("defaultRest", request.defaultRestSeconds())
+    .addValue("notes", request.notes())
+    .addValue("exerciseId", exerciseId.toString()));
+  }
+
+  if(prescriptionsChanged){
+   jdbc.update("DELETE FROM prescricoes_series WHERE exercicio_treino_id=UUID_TO_BIN(:id)",
+    Map.of("id", exerciseId.toString()));
+   insertPrescriptions(exerciseId, request.prescriptions());
+  }
   incrementWorkoutVersion(workoutId);
   return workoutId;
  }
@@ -308,9 +352,34 @@ public class WorkoutRepository {
    """, Map.of("id", workoutId.toString()));
  }
 
+ private boolean samePrescriptions(List<PrescriptionInput> current,List<PrescriptionInput> requested){
+  if(current.size()!=requested.size())return false;
+  for(int i=0;i<current.size();i++){
+   PrescriptionInput a=current.get(i),b=requested.get(i);
+   if(a.order()!=b.order()
+       ||!Objects.equals(a.repsMin(),b.repsMin())
+       ||!Objects.equals(a.repsMax(),b.repsMax())
+       ||!sameDecimal(a.targetLoadKg(),b.targetLoadKg())
+       ||!Objects.equals(a.restSeconds(),b.restSeconds())
+       ||!Objects.equals(a.durationSeconds(),b.durationSeconds())
+       ||!sameDecimal(a.distanceMeters(),b.distanceMeters())
+       ||!sameDecimal(a.targetRpe(),b.targetRpe())
+       ||!Objects.equals(a.notes(),b.notes()))return false;
+  }
+  return true;
+ }
+
  private boolean sameMembers(List<UUID> current, List<UUID> requested) {
   if (requested == null || current.size() != requested.size()) return false;
   if (new HashSet<>(requested).size() != requested.size()) return false;
   return new HashSet<>(current).equals(new HashSet<>(requested));
  }
+
+ private static boolean sameDecimal(java.math.BigDecimal left,java.math.BigDecimal right){
+  return left==right||(left!=null&&right!=null&&left.compareTo(right)==0);
+ }
+
+ private record WorkoutState(String name,String description,boolean active){}
+ private record DayState(String name,String notes){}
+ private record PlannedExerciseState(UUID workoutId,UUID variationId,Integer defaultRestSeconds,String notes){}
 }
