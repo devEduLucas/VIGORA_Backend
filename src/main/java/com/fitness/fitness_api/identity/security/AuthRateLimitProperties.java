@@ -34,4 +34,8 @@ public record AuthRateLimitProperties(
     private static Duration positive(Duration value, Duration fallback) {
         return value == null || value.isZero() || value.isNegative() ? fallback : value;
     }
+
+    private static int positive(int value, int fallback) {
+        return value <= 0 ? fallback : value;
+    }
 }
