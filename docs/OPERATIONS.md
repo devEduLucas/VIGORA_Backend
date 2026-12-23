@@ -67,7 +67,7 @@ Comandos:
 3. Use `X-Forwarded-For` somente quando o proxy sobrescrever o cabeçalho e o backend não puder ser acessado diretamente. A opção `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR` permanece false por padrão.
 4. Guardar refresh token em armazenamento seguro no cliente Android; não usar local storage simples.
 5. Não registrar Authorization headers, senhas, refresh tokens, tokens de recuperação, payloads alimentares ou medidas de saúde.
-6. Revisar autorização por proprietário e executar testes HTTP entre usuários diferentes.
+6. Revisar autorização por proprietário e executar testes HTTP entre usuários diferentes; a CI exercita CRUD de exercício/variação/alimento particular com dois usuários, além de preservar referências e snapshots após soft delete.
 7. Configurar backups e testar restauração.
 8. Definir retenção, atendimento a titulares e revisão jurídica/LGPD para dados pessoais sensíveis.
 9. Configurar monitoramento de latência, pool de conexões, threads e disponibilidade MySQL.
@@ -82,7 +82,7 @@ O projeto ainda não configura armazenamento de mídia/objetos/CDN, processament
 - [ ] Configurar CORS, TLS, rate limit, monitoramento, backups e alertas no host real.
 - [ ] Configurar e testar o provedor SMTP e o deep link/URL HTTPS de recuperação de senha.
 - [ ] Implementar e validar verificação de e-mail antes de abrir cadastro público.
-- [ ] Executar testes de integração HTTP dos controladores e isolamento entre usuários.
+- [ ] Executar testes de integração HTTP dos controladores e isolamento entre usuários (incluindo CRUD de catálogos particulares e preservação de histórico).
 - [ ] Validar exclusão/exportação com política de retenção aprovada.
 - [ ] Executar smoke test de cadastro, login, refresh, recuperação, ficha, sessão, refeição, meta e exclusão num ambiente de staging.
 - [ ] Revisão de segurança e privacidade aprovada.

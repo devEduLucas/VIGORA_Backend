@@ -33,14 +33,29 @@ public final class TrainingDtos {
                                         @NotBlank @Pattern(regexp = "FORCA|CARDIO|MOBILIDADE|ALONGAMENTO|FUNCIONAL|OUTRO") String category,
                                         @Pattern(regexp = "INICIANTE|INTERMEDIARIO|AVANCADO") String difficulty) {}
 
+    public record UpdateExerciseRequest(@NotBlank @Size(max = 160) String name,
+                                        @NotBlank @Size(max = 180) @Pattern(regexp = "[a-z0-9]+(?:-[a-z0-9]+)*") String slug,
+                                        @Size(max = 4000) String description,
+                                        @NotBlank @Pattern(regexp = "FORCA|CARDIO|MOBILIDADE|ALONGAMENTO|FUNCIONAL|OUTRO") String category,
+                                        @Pattern(regexp = "INICIANTE|INTERMEDIARIO|AVANCADO") String difficulty) {}
+
     public record CreateVariationRequest(@NotBlank @Size(max = 160) String name,
                                          @NotBlank @Size(max = 180) @Pattern(regexp = "[a-z0-9]+(?:-[a-z0-9]+)*") String slug,
                                          @Size(max = 4000) String description,
                                          @Size(max = 8000) String instructions,
                                          @Pattern(regexp = "INICIANTE|INTERMEDIARIO|AVANCADO") String difficulty,
                                          @NotNull UUID mainEquipmentId,
-                                         @Size(max = 12) List<@Valid MuscleInput> muscles,
-                                         @Size(max = 12) List<UUID> accessoryEquipmentIds) {}
+                                         @Size(max = 12) List<@NotNull @Valid MuscleInput> muscles,
+                                         @Size(max = 12) List<@NotNull UUID> accessoryEquipmentIds) {}
+
+    public record UpdateVariationRequest(@NotBlank @Size(max = 160) String name,
+                                         @NotBlank @Size(max = 180) @Pattern(regexp = "[a-z0-9]+(?:-[a-z0-9]+)*") String slug,
+                                         @Size(max = 4000) String description,
+                                         @Size(max = 8000) String instructions,
+                                         @Pattern(regexp = "INICIANTE|INTERMEDIARIO|AVANCADO") String difficulty,
+                                         @NotNull UUID mainEquipmentId,
+                                         @Size(max = 12) List<@NotNull @Valid MuscleInput> muscles,
+                                         @Size(max = 12) List<@NotNull UUID> accessoryEquipmentIds) {}
 
     public record CreateWorkoutRequest(@NotBlank @Size(max = 140) String name, @Size(max = 600) String description) {}
     public record UpdateWorkoutRequest(@NotBlank @Size(max = 140) String name, @Size(max = 600) String description,
@@ -53,7 +68,7 @@ public final class TrainingDtos {
                                     @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal distanceMeters,
                                     @DecimalMin("0.0") @DecimalMax("10.0") BigDecimal targetRpe, @Size(max = 300) String notes) {}
     public record AddWorkoutExerciseRequest(@NotNull UUID variationId, @Min(0) @Max(7200) Integer defaultRestSeconds,
-                                            @Size(max = 500) String notes, @NotEmpty @Size(max = 100) List<@Valid PrescriptionInput> prescriptions) {}
+                                            @Size(max = 500) String notes, @NotEmpty @Size(max = 100) List<@NotNull @Valid PrescriptionInput> prescriptions) {}
 
     public record WorkoutSummary(UUID id, String name, String description, boolean active, int version,
                                  Instant createdAt, Instant updatedAt) {}
@@ -75,12 +90,12 @@ public final class TrainingDtos {
     public record SessionExerciseInput(@NotNull UUID id, UUID workoutExerciseId, @NotNull UUID variationId,
                                        @Min(1) @Max(1000) int order, Instant startedAt, Instant finishedAt,
                                        @Size(max = 800) String notes,
-                                       @NotNull @Size(max = 100) List<@Valid SessionSetInput> sets) {}
+                                       @NotNull @Size(max = 100) List<@NotNull @Valid SessionSetInput> sets) {}
 
     public record SessionSyncRequest(@NotNull UUID id, UUID workoutId, UUID workoutDayId,
                                      @NotBlank @Size(max = 64) String timeZone, @NotNull Instant startedAt,
                                      @Size(max = 1000) String notes,
-                                     @NotEmpty @Size(max = 50) List<@Valid SessionExerciseInput> exercises) {}
+                                     @NotEmpty @Size(max = 50) List<@NotNull @Valid SessionExerciseInput> exercises) {}
 
     public record CompleteSessionRequest(@NotNull Instant finishedAt,
                                          @DecimalMin("0.0") @DecimalMax("10.0") BigDecimal perceivedEffort,

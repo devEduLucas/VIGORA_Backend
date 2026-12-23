@@ -11,8 +11,10 @@ O módulo oferece catálogo global e particular de alimentos, nutrientes por 100
 | GET | `/api/v1/nutrition/foods?q=arroz&page=0&size=20` | `NUTRITION_READ` |
 | GET | `/api/v1/nutrition/foods/{id}` | `NUTRITION_READ` |
 | POST | `/api/v1/nutrition/foods` | `NUTRITION_WRITE` |
+| PUT | `/api/v1/nutrition/foods/{id}` | `NUTRITION_WRITE` |
+| DELETE | `/api/v1/nutrition/foods/{id}` | `NUTRITION_WRITE` |
 
-A busca é paginada e retorna alimentos oficiais ou pertencentes ao usuário. Alimentos globais são somente leitura para usuários comuns; o POST cria alimento particular. O cadastro aceita a lista de nutrientes que existe para o alimento, sem exigir que todos tenham sido medidos. Valor ausente não é tratado como zero.
+A busca é paginada e retorna alimentos oficiais ou pertencentes ao usuário. Alimentos globais são somente leitura para usuários comuns; o POST cria alimento particular. O cadastro aceita a lista de nutrientes que existe para o alimento, sem exigir que todos tenham sido medidos. Valor ausente não é tratado como zero. O PUT substitui todos os campos editáveis, nutrientes e porções de um alimento particular pertencente ao usuário autenticado. O DELETE faz exclusão lógica e retira o alimento das consultas atuais. Itens de refeição não são recalculados nem removidos: continuam com nome, marca, valores e origem registrados no snapshot histórico.
 
 ## Catálogo oficial TACO
 
@@ -68,4 +70,4 @@ Metas aceitam kcal, proteínas, carboidratos, gorduras e fibras, com início/fim
 
 ## Limitações conhecidas
 
-Ainda não há importador administrativo em runtime, edição/exclusão de alimentos particulares, inclusão de porções personalizadas em alimento global, edição de refeições, fechamento/edição de metas, relatório avançado de micronutrientes, barcode/Open Food Facts ou recomendações alimentares. As sugestões com IA e planejamento alimentar continuam fora do MVP.
+Ainda não há importador administrativo em runtime, inclusão de porções personalizadas em alimento global, edição de refeições, fechamento/edição de metas, relatório avançado de micronutrientes, barcode/Open Food Facts ou recomendações alimentares. As sugestões com IA e planejamento alimentar continuam fora do MVP.

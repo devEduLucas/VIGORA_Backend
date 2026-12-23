@@ -34,8 +34,8 @@ public final class NutritionDtos {
         @Size(max = 120) String preparation,
         @NotBlank @Pattern(regexp = "G|ML") String baseMeasure,
         @DecimalMin("0.00001") @Digits(integer = 4, fraction = 5) BigDecimal densityGramsPerMl,
-        @NotEmpty @Size(max = 49) List<@Valid NutrientInput> nutrients,
-        @Size(max = 30) List<@Valid PortionInput> portions
+        @NotEmpty @Size(max = 49) List<@NotNull @Valid NutrientInput> nutrients,
+        @Size(max = 30) List<@NotNull @Valid PortionInput> portions
     ) {}
 
     public record FoodSummary(UUID id, String name, String brand, String category, String preparation,
@@ -55,7 +55,7 @@ public final class NutritionDtos {
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Pattern(regexp = "CAFE_MANHA|LANCHE_MANHA|ALMOCO|LANCHE_TARDE|JANTAR|CEIA|OUTRA") String type,
         @NotNull Instant consumedAt, @Size(max = 600) String notes,
-        @NotEmpty @Size(max = 50) List<@Valid MealItemInput> items
+        @NotEmpty @Size(max = 50) List<@NotNull @Valid MealItemInput> items
     ) {}
 
     public record MealItem(UUID id, UUID foodId, String foodName, String brand, BigDecimal quantity, String unit,

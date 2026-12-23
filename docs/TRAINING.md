@@ -11,11 +11,15 @@ O módulo usa os dados de catálogo das migrations V2/V6/V7 e os agregados de fi
 | GET | `/api/v1/exercises` | `EXERCISE_READ` | Busca paginada por nome/slug e categoria |
 | GET | `/api/v1/exercises/{id}` | `EXERCISE_READ` | Detalhe e variações visíveis ao usuário |
 | POST | `/api/v1/exercises` | `EXERCISE_WRITE_SELF` | Cria exercício particular |
+| PUT | `/api/v1/exercises/{id}` | `EXERCISE_WRITE_SELF` | Substitui os dados editáveis do exercício particular |
+| DELETE | `/api/v1/exercises/{id}` | `EXERCISE_WRITE_SELF` | Desativa logicamente o exercício particular e suas variações particulares |
 | POST | `/api/v1/exercises/{id}/variations` | `EXERCISE_WRITE_SELF` | Cria variação particular |
+| PUT | `/api/v1/exercises/{id}/variations/{variationId}` | `EXERCISE_WRITE_SELF` | Substitui os dados e associações da variação particular |
+| DELETE | `/api/v1/exercises/{id}/variations/{variationId}` | `EXERCISE_WRITE_SELF` | Desativa logicamente a variação particular |
 | GET | `/api/v1/muscle-groups` | `EXERCISE_READ` | Lista grupos musculares |
 | GET | `/api/v1/equipment` | `EXERCISE_READ` | Lista equipamentos ativos |
 
-A API valida identificadores slug, categorias, dificuldade, grupo muscular, prioridade, equipamentos e duplicidades. Um exercício global não pode ser alterado por usuário comum; o endpoint de criação sempre grava o proprietário autenticado. A migration V9 associa `EXERCISE_WRITE_SELF` aos papéis USER e ADMIN, sem conceder a permissão de manutenção do catálogo oficial.
+A API valida identificadores slug, categorias, dificuldade, grupo muscular, prioridade, equipamentos e duplicidades. Um exercício global ou uma variação global não pode ser alterado por usuário comum; o endpoint de criação sempre grava o proprietário autenticado. Os PUTs são substituições completas dos campos editáveis, não atualizações parciais. A exclusão de exercício/variação particular é lógica: define status inativo e data de exclusão, preservando IDs ainda referenciados por fichas e sessões históricas. Ao excluir um exercício, suas variações particulares também são desativadas. A migration V9 associa `EXERCISE_WRITE_SELF` aos papéis USER e ADMIN, sem conceder a permissão de manutenção do catálogo oficial.
 
 As listagens aceitam `q`, `category`, `page` e `size`. O limite de página é 100 itens.
 
@@ -97,4 +101,4 @@ Se a sessão não foi iniciada a partir de uma ficha, envie `workoutId` e `worko
 
 ## Limites conhecidos
 
-O contrato atual é um snapshot completo por sessão: não mescla incrementalmente novos eventos em uma sessão já sincronizada; um payload alterado com o mesmo ID é recusado. Atualização/reordenação de dias/exercícios, gerenciamento CRUD completo de exercícios privados, upload/gestão de mídias, analytics de evolução e sincronização incremental são próximos incrementos, não devem ser presumidos disponíveis.
+O contrato atual é um snapshot completo por sessão: não mescla incrementalmente novos eventos em uma sessão já sincronizada; um payload alterado com o mesmo ID é recusado. Atualização/reordenação de dias/exercícios, upload/gestão de mídias, analytics de evolução e sincronização incremental continuam como próximos incrementos, não devem ser presumidos disponíveis.

@@ -71,4 +71,82 @@ public class ExerciseCatalogRepository {
   if(r.muscles()!=null)for(MuscleInput m:r.muscles())jdbc.update("INSERT INTO variacao_grupos_musculares(variacao_id,grupo_muscular_id,papel,prioridade,nivel_ativacao) VALUES(UUID_TO_BIN(:v),UUID_TO_BIN(:m),:role,:priority,:activation)",new MapSqlParameterSource().addValue("v",id.toString()).addValue("m",m.muscleGroupId().toString()).addValue("role",m.role()).addValue("priority",m.priority()).addValue("activation",m.activationLevel()));
   if(r.accessoryEquipmentIds()!=null)for(UUID accessory:r.accessoryEquipmentIds())jdbc.update("INSERT INTO variacao_equipamentos_auxiliares(variacao_id,equipamento_id) VALUES(UUID_TO_BIN(:v),UUID_TO_BIN(:e))",new MapSqlParameterSource().addValue("v",id.toString()).addValue("e",accessory.toString()));
  }
+
+ @Transactional public boolean updatePrivateExercise(UUID u,UUID id,UpdateExerciseRequest r){
+  return jdbc.update("""
+   UPDATE exercicios SET nome=:name,slug=:slug,descricao=:description,categoria=:category,
+    nivel_dificuldade=:difficulty,atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:id) AND proprietario_usuario_id=UUID_TO_BIN(:u)
+    AND status='ATIVO' AND excluido_em IS NULL
+   """,new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString())
+   .addValue("name",r.name().trim()).addValue("slug",r.slug()).addValue("description",r.description())
+   .addValue("category",r.category()).addValue("difficulty",r.difficulty()))==1;
+ }
+ @Transactional public boolean softDeletePrivateExercise(UUID u,UUID id){
+  int changed=jdbc.update("""
+   UPDATE exercicios SET status='INATIVO',excluido_em=UTC_TIMESTAMP(6),atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:id) AND proprietario_usuario_id=UUID_TO_BIN(:u)
+    AND status='ATIVO' AND excluido_em IS NULL
+   """,new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString()));
+  if(changed!=1)return false;
+  jdbc.update("""
+   UPDATE variacoes_exercicios SET status='INATIVO',excluido_em=UTC_TIMESTAMP(6),atualizado_em=UTC_TIMESTAMP(6)
+   WHERE exercicio_id=UUID_TO_BIN(:id) AND proprietario_usuario_id=UUID_TO_BIN(:u)
+    AND status='ATIVO' AND excluido_em IS NULL
+   """,new MapSqlParameterSource().addValue("id",id.toString()).addValue("u",u.toString()));
+  return true;
+ }
+ @Transactional public boolean updatePrivateVariation(UUID u,UUID exerciseId,UUID variationId,UpdateVariationRequest r){
+  int changed=jdbc.update("""
+   UPDATE variacoes_exercicios SET nome=:name,slug=:slug,descricao=:description,
+    instrucoes_execucao=:instructions,nivel_dificuldade=:difficulty,
+    equipamento_principal_id=UUID_TO_BIN(:equipment),atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:variation) AND exercicio_id=UUID_TO_BIN(:exercise)
+    AND proprietario_usuario_id=UUID_TO_BIN(:u) AND status='ATIVO' AND excluido_em IS NULL
+    AND EXISTS (
+      SELECT 1 FROM exercicios parent
+      WHERE parent.id=variacoes_exercicios.exercicio_id
+       AND parent.status='ATIVO' AND parent.excluido_em IS NULL
+       AND (parent.proprietario_usuario_id IS NULL OR parent.proprietario_usuario_id=UUID_TO_BIN(:u))
+    )
+   """,new MapSqlParameterSource().addValue("variation",variationId.toString())
+   .addValue("exercise",exerciseId.toString()).addValue("u",u.toString())
+   .addValue("name",r.name().trim()).addValue("slug",r.slug()).addValue("description",r.description())
+   .addValue("instructions",r.instructions()).addValue("difficulty",r.difficulty())
+   .addValue("equipment",r.mainEquipmentId().toString()));
+  if(changed!=1)return false;
+  jdbc.update("DELETE FROM variacao_grupos_musculares WHERE variacao_id=UUID_TO_BIN(:id)",
+   Map.of("id",variationId.toString()));
+  jdbc.update("DELETE FROM variacao_equipamentos_auxiliares WHERE variacao_id=UUID_TO_BIN(:id)",
+   Map.of("id",variationId.toString()));
+  if(r.muscles()!=null)for(MuscleInput m:r.muscles()){
+   jdbc.update("""
+    INSERT INTO variacao_grupos_musculares(variacao_id,grupo_muscular_id,papel,prioridade,nivel_ativacao)
+    VALUES(UUID_TO_BIN(:v),UUID_TO_BIN(:m),:role,:priority,:activation)
+    """,new MapSqlParameterSource().addValue("v",variationId.toString())
+    .addValue("m",m.muscleGroupId().toString()).addValue("role",m.role())
+    .addValue("priority",m.priority()).addValue("activation",m.activationLevel()));
+  }
+  if(r.accessoryEquipmentIds()!=null)for(UUID accessory:r.accessoryEquipmentIds()){
+   jdbc.update("""
+    INSERT INTO variacao_equipamentos_auxiliares(variacao_id,equipamento_id)
+    VALUES(UUID_TO_BIN(:v),UUID_TO_BIN(:e))
+    """,new MapSqlParameterSource().addValue("v",variationId.toString()).addValue("e",accessory.toString()));
+  }
+  return true;
+ }
+ @Transactional public boolean softDeletePrivateVariation(UUID u,UUID exerciseId,UUID variationId){
+  return jdbc.update("""
+   UPDATE variacoes_exercicios SET status='INATIVO',excluido_em=UTC_TIMESTAMP(6),atualizado_em=UTC_TIMESTAMP(6)
+   WHERE id=UUID_TO_BIN(:variation) AND exercicio_id=UUID_TO_BIN(:exercise)
+    AND proprietario_usuario_id=UUID_TO_BIN(:u) AND status='ATIVO' AND excluido_em IS NULL
+    AND EXISTS (
+      SELECT 1 FROM exercicios parent
+      WHERE parent.id=variacoes_exercicios.exercicio_id
+       AND parent.status='ATIVO' AND parent.excluido_em IS NULL
+       AND (parent.proprietario_usuario_id IS NULL OR parent.proprietario_usuario_id=UUID_TO_BIN(:u))
+    )
+   """,new MapSqlParameterSource().addValue("variation",variationId.toString())
+   .addValue("exercise",exerciseId.toString()).addValue("u",u.toString()))==1;
+ }
 }
