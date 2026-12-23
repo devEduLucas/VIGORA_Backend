@@ -2,7 +2,7 @@
 
 API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
 
-> **Estado do repositório:** PRs #4 (módulos MVP) e #5 (recuperação de senha, CORS e testes HTTP) integradas à `main`. Esta branch amplia o CRUD dos catálogos particulares de treino e nutrição. A prontidão de produção ainda depende de configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
+> **Estado do repositório:** PRs #4 (módulos MVP) e #5 (recuperação de senha, CORS e testes HTTP) integradas à `main`. A PR #6 completa o CRUD dos catálogos particulares; esta PR encadeada completa edição/reordenação das fichas, edição de refeições e ciclo de vida das metas nutricionais. A prontidão de produção ainda depende de configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
 
 ## Stack
 
@@ -23,8 +23,8 @@ API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricion
 ## Módulos
 
 - **identity:** cadastro, login, JWT, rotação de refresh token, rate limiting compartilhado, recuperação de senha por token de uso único via SMTP, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
-- **training:** catálogo oficial e particular de exercícios, CRUD de exercícios/variações particulares com soft delete e preservação de referências históricas, grupos musculares, equipamentos, fichas, dias, prescrição por série, sessões, snapshots, histórico e sincronização offline idempotente.
-- **nutrition:** catálogo oficial TACO e alimentos particulares com CRUD e soft delete, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com snapshots nutricionais imutáveis, metas e resumo diário.
+- **training:** catálogo oficial e particular de exercícios, CRUD de exercícios/variações particulares com soft delete, edição/reordenação de dias e exercícios planejados, prescrição por série, sessões e snapshots históricos imutáveis, histórico e sincronização offline idempotente.
+- **nutrition:** catálogo oficial TACO e alimentos particulares com CRUD e soft delete, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com edição e snapshots nutricionais atômicos, metas com edição/encerramento e resumo diário.
 
 IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Facts, uploads/CDN e visualização 3D continuam fora do MVP, conforme a definição do produto.
 
@@ -38,6 +38,7 @@ IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Fa
 - [Operação, deploy e prontidão](docs/OPERATIONS.md)
 - [Modelo de dados](docs/DATABASE.md)
 - [Baseline e DER](docs/database/README.md)
+- [Estratégia de testes](docs/TESTING.md)
 - [Contribuição](CONTRIBUTING.md)
 
 ## Banco e migrations
@@ -119,7 +120,7 @@ Rotas protegidas exigem `Authorization: Bearer <accessToken>`.
 ./mvnw clean verify
 ```
 
-GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência, ownership e preservação de snapshots, e testes HTTP com MockMvc para autenticação, Problem Details, autorização, CORS, CRUD particular dos catálogos e fluxo de cadastro/login/refresh com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
+GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência, ownership e preservação de snapshots, e testes HTTP com MockMvc para autenticação, Problem Details, autorização, CORS, CRUD de catálogos, manutenção de fichas, edição de refeições/metas e fluxos de autenticação com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
 
 ## Fluxo de contribuição
 

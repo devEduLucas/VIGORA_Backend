@@ -2,9 +2,11 @@ package com.fitness.fitness_api.nutrition.repository;
 
 import com.fitness.fitness_api.nutrition.dto.NutritionDtos.*;
 import com.fitness.fitness_api.nutrition.service.NutritionCalculator.Calculated;
-import org.springframework.jdbc.core.namedparam.*;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -12,6 +14,7 @@ import java.util.*;
 
 @Repository
 public class MealRepository {
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public MealRepository(NamedParameterJdbcTemplate jdbc) {
@@ -24,11 +27,58 @@ public class MealRepository {
         jdbc.update("""
             INSERT INTO refeicoes(id, usuario_id, nome, tipo, consumida_em, fuso_horario_snapshot, observacoes)
             VALUES(UUID_TO_BIN(:id), UUID_TO_BIN(:userId), :name, :type, :consumedAt, :timeZone, :notes)
-            """, new MapSqlParameterSource().addValue("id", mealId.toString())
-            .addValue("userId", userId.toString()).addValue("name", request.name().trim())
-            .addValue("type", request.type()).addValue("consumedAt", Timestamp.from(request.consumedAt()))
-            .addValue("timeZone", timeZone).addValue("notes", request.notes()));
+            """, new MapSqlParameterSource()
+            .addValue("id", mealId.toString())
+            .addValue("userId", userId.toString())
+            .addValue("name", request.name().trim())
+            .addValue("type", request.type())
+            .addValue("consumedAt", Timestamp.from(request.consumedAt()))
+            .addValue("timeZone", timeZone)
+            .addValue("notes", request.notes()));
 
+        insertItems(mealId, items);
+        return mealId;
+    }
+
+    @Transactional
+    public boolean update(UUID userId, UUID mealId, CreateMealRequest request, List<PreparedItem> items) {
+        List<Integer> ownedMeals = jdbc.query("""
+            SELECT 1 FROM refeicoes
+            WHERE id=UUID_TO_BIN(:mealId)
+              AND usuario_id=UUID_TO_BIN(:userId)
+              AND excluido_em IS NULL
+            FOR UPDATE
+            """, new MapSqlParameterSource()
+            .addValue("mealId", mealId.toString())
+            .addValue("userId", userId.toString()), (rs, row) -> rs.getInt(1));
+
+        if (ownedMeals.isEmpty()) {
+            return false;
+        }
+
+        jdbc.update("""
+            UPDATE refeicoes
+            SET nome=:name, tipo=:type, consumida_em=:consumedAt, observacoes=:notes
+            WHERE id=UUID_TO_BIN(:mealId)
+              AND usuario_id=UUID_TO_BIN(:userId)
+              AND excluido_em IS NULL
+            """, new MapSqlParameterSource()
+            .addValue("name", request.name().trim())
+            .addValue("type", request.type())
+            .addValue("consumedAt", Timestamp.from(request.consumedAt()))
+            .addValue("notes", request.notes())
+            .addValue("mealId", mealId.toString())
+            .addValue("userId", userId.toString()));
+
+        // The meal is explicitly being edited; its item snapshots are replaced atomically.
+        // The original time-zone snapshot remains unchanged to preserve its recording context.
+        jdbc.update("DELETE FROM itens_refeicao WHERE refeicao_id=UUID_TO_BIN(:mealId)",
+            Map.of("mealId", mealId.toString()));
+        insertItems(mealId, items);
+        return true;
+    }
+
+    private void insertItems(UUID mealId, List<PreparedItem> items) {
         for (PreparedItem item : items) {
             Calculated calculated = item.calculated();
             jdbc.update("""
@@ -45,35 +95,53 @@ public class MealRepository {
                     :sodium, CAST(:otherNutrients AS JSON), CAST(:missingNutrients AS JSON),
                     :sourceName, :sourceVersion, :reference
                 )
-                """, new MapSqlParameterSource().addValue("id", UUID.randomUUID().toString())
-                .addValue("mealId", mealId.toString()).addValue("foodId", item.food().id().toString())
-                .addValue("foodName", item.food().name()).addValue("brand", item.food().brand())
-                .addValue("quantity", item.quantity()).addValue("unit", calculated.unit())
-                .addValue("grams", calculated.grams()).addValue("milliliters", calculated.milliliters())
-                .addValue("calories", calculated.calories()).addValue("protein", calculated.protein())
-                .addValue("carbohydrates", calculated.carbs()).addValue("fat", calculated.fat())
-                .addValue("fiber", calculated.fiber()).addValue("sodium", calculated.sodium())
+                """, new MapSqlParameterSource()
+                .addValue("id", UUID.randomUUID().toString())
+                .addValue("mealId", mealId.toString())
+                .addValue("foodId", item.food().id().toString())
+                .addValue("foodName", item.food().name())
+                .addValue("brand", item.food().brand())
+                .addValue("quantity", item.quantity())
+                .addValue("unit", calculated.unit())
+                .addValue("grams", calculated.grams())
+                .addValue("milliliters", calculated.milliliters())
+                .addValue("calories", calculated.calories())
+                .addValue("protein", calculated.protein())
+                .addValue("carbohydrates", calculated.carbs())
+                .addValue("fat", calculated.fat())
+                .addValue("fiber", calculated.fiber())
+                .addValue("sodium", calculated.sodium())
                 .addValue("otherNutrients", calculated.otherNutrients())
                 .addValue("missingNutrients", calculated.missingNutrientsJson())
-                .addValue("sourceName", item.food().sourceName()).addValue("sourceVersion", item.food().sourceVersion())
+                .addValue("sourceName", item.food().sourceName())
+                .addValue("sourceVersion", item.food().sourceVersion())
                 .addValue("reference", item.food().attribution()));
         }
-        return mealId;
     }
 
     public Optional<MealDetail> find(UUID userId, UUID mealId) {
         List<MealDetail> rows = jdbc.query("""
             SELECT BIN_TO_UUID(id) id, nome, tipo, consumida_em, fuso_horario_snapshot, observacoes
             FROM refeicoes
-            WHERE id = UUID_TO_BIN(:mealId) AND usuario_id = UUID_TO_BIN(:userId) AND excluido_em IS NULL
-            """, new MapSqlParameterSource().addValue("mealId", mealId.toString()).addValue("userId", userId.toString()),
-            (rs, row) -> detail(UUID.fromString(rs.getString("id")), rs.getString("nome"), rs.getString("tipo"),
-                rs.getTimestamp("consumida_em").toInstant(), rs.getString("fuso_horario_snapshot"),
-                rs.getString("observacoes")));
+            WHERE id=UUID_TO_BIN(:mealId)
+              AND usuario_id=UUID_TO_BIN(:userId)
+              AND excluido_em IS NULL
+            """, new MapSqlParameterSource()
+            .addValue("mealId", mealId.toString())
+            .addValue("userId", userId.toString()),
+            (rs, row) -> detail(
+                UUID.fromString(rs.getString("id")),
+                rs.getString("nome"),
+                rs.getString("tipo"),
+                rs.getTimestamp("consumida_em").toInstant(),
+                rs.getString("fuso_horario_snapshot"),
+                rs.getString("observacoes")
+            ));
         return rows.stream().findFirst();
     }
 
-    private MealDetail detail(UUID mealId, String name, String type, Instant consumedAt, String timeZone, String notes) {
+    private MealDetail detail(
+            UUID mealId, String name, String type, Instant consumedAt, String timeZone, String notes) {
         List<MealItem> items = jdbc.query("""
             SELECT BIN_TO_UUID(i.id) id, BIN_TO_UUID(i.alimento_id) food_id, i.nome_alimento_snapshot,
                    i.marca_snapshot, i.quantidade_informada, i.unidade_informada, i.gramas_consumidas,
@@ -82,18 +150,27 @@ public class MealRepository {
                    i.outros_nutrientes_snapshot, i.nutrientes_ausentes_snapshot,
                    i.fonte_nome_snapshot, i.fonte_versao_snapshot
             FROM itens_refeicao i
-            WHERE i.refeicao_id = UUID_TO_BIN(:mealId)
+            WHERE i.refeicao_id=UUID_TO_BIN(:mealId)
             ORDER BY i.criado_em
             """, Map.of("mealId", mealId.toString()), (rs, row) -> new MealItem(
-                UUID.fromString(rs.getString("id")), uuidOrNull(rs.getString("food_id")),
-                rs.getString("nome_alimento_snapshot"), rs.getString("marca_snapshot"),
-                rs.getBigDecimal("quantidade_informada"), rs.getString("unidade_informada"),
-                rs.getBigDecimal("gramas_consumidas"), rs.getBigDecimal("mililitros_consumidos"),
-                rs.getBigDecimal("calorias_kcal_snapshot"), rs.getBigDecimal("proteinas_g_snapshot"),
-                rs.getBigDecimal("carboidratos_g_snapshot"), rs.getBigDecimal("gorduras_g_snapshot"),
-                rs.getBigDecimal("fibras_g_snapshot"), rs.getBigDecimal("sodio_mg_snapshot"),
-                rs.getString("outros_nutrientes_snapshot"), parseMissingNutrients(rs.getString("nutrientes_ausentes_snapshot")),
-                rs.getString("fonte_nome_snapshot"), rs.getString("fonte_versao_snapshot")
+                UUID.fromString(rs.getString("id")),
+                uuidOrNull(rs.getString("food_id")),
+                rs.getString("nome_alimento_snapshot"),
+                rs.getString("marca_snapshot"),
+                rs.getBigDecimal("quantidade_informada"),
+                rs.getString("unidade_informada"),
+                rs.getBigDecimal("gramas_consumidas"),
+                rs.getBigDecimal("mililitros_consumidos"),
+                rs.getBigDecimal("calorias_kcal_snapshot"),
+                rs.getBigDecimal("proteinas_g_snapshot"),
+                rs.getBigDecimal("carboidratos_g_snapshot"),
+                rs.getBigDecimal("gorduras_g_snapshot"),
+                rs.getBigDecimal("fibras_g_snapshot"),
+                rs.getBigDecimal("sodio_mg_snapshot"),
+                rs.getString("outros_nutrientes_snapshot"),
+                parseMissingNutrients(rs.getString("nutrientes_ausentes_snapshot")),
+                rs.getString("fonte_nome_snapshot"),
+                rs.getString("fonte_versao_snapshot")
             ));
 
         int incompleteItems = (int) items.stream().filter(MealRepository::hasMissingNutrients).count();
@@ -103,40 +180,53 @@ public class MealRepository {
 
     public Page<MealSummary> list(UUID userId, int page, int size, Instant from, Instant to) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
-            .addValue("userId", userId.toString()).addValue("limit", size).addValue("offset", (long) page * size)
+            .addValue("userId", userId.toString())
+            .addValue("limit", size)
+            .addValue("offset", (long) page * size)
             .addValue("from", from == null ? null : Timestamp.from(from))
             .addValue("to", to == null ? null : Timestamp.from(to));
+
         String where = """
-            WHERE r.usuario_id = UUID_TO_BIN(:userId) AND r.excluido_em IS NULL
+            WHERE r.usuario_id=UUID_TO_BIN(:userId) AND r.excluido_em IS NULL
               AND (:from IS NULL OR r.consumida_em >= :from)
               AND (:to IS NULL OR r.consumida_em < :to)
             """;
-        long total = jdbc.queryForObject("SELECT COUNT(*) FROM refeicoes r " + where, parameters, Long.class);
+        long total = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM refeicoes r " + where, parameters, Long.class);
+
         List<MealSummary> rows = jdbc.query("""
             SELECT BIN_TO_UUID(r.id) id, r.nome, r.tipo, r.consumida_em, COUNT(i.id) item_count,
                    SUM(i.calorias_kcal_snapshot) calories,
                    COUNT(CASE WHEN i.nutrientes_ausentes_snapshot IS NOT NULL
                                    AND JSON_LENGTH(i.nutrientes_ausentes_snapshot) > 0 THEN i.id END) incomplete_items
             FROM refeicoes r
-            LEFT JOIN itens_refeicao i ON i.refeicao_id = r.id
+            LEFT JOIN itens_refeicao i ON i.refeicao_id=r.id
             """ + where + """
             GROUP BY r.id, r.nome, r.tipo, r.consumida_em
             ORDER BY r.consumida_em DESC
             LIMIT :limit OFFSET :offset
             """, parameters, (rs, row) -> new MealSummary(
-                UUID.fromString(rs.getString("id")), rs.getString("nome"), rs.getString("tipo"),
-                rs.getTimestamp("consumida_em").toInstant(), rs.getInt("item_count"),
-                rs.getBigDecimal("calories"), rs.getInt("incomplete_items")
+                UUID.fromString(rs.getString("id")),
+                rs.getString("nome"),
+                rs.getString("tipo"),
+                rs.getTimestamp("consumida_em").toInstant(),
+                rs.getInt("item_count"),
+                rs.getBigDecimal("calories"),
+                rs.getInt("incomplete_items")
             ));
+
         return new Page<>(rows, page, size, total, (int) Math.ceil((double) total / size));
     }
 
     @Transactional
     public boolean delete(UUID userId, UUID mealId) {
         return jdbc.update("""
-            UPDATE refeicoes SET excluido_em = CURRENT_TIMESTAMP(6)
-            WHERE id = UUID_TO_BIN(:mealId) AND usuario_id = UUID_TO_BIN(:userId) AND excluido_em IS NULL
-            """, new MapSqlParameterSource().addValue("mealId", mealId.toString())
+            UPDATE refeicoes SET excluido_em=UTC_TIMESTAMP(6)
+            WHERE id=UUID_TO_BIN(:mealId)
+              AND usuario_id=UUID_TO_BIN(:userId)
+              AND excluido_em IS NULL
+            """, new MapSqlParameterSource()
+            .addValue("mealId", mealId.toString())
             .addValue("userId", userId.toString())) == 1;
     }
 
@@ -148,14 +238,18 @@ public class MealRepository {
                    COUNT(CASE WHEN i.nutrientes_ausentes_snapshot IS NOT NULL
                                    AND JSON_LENGTH(i.nutrientes_ausentes_snapshot) > 0 THEN i.id END) incomplete_items
             FROM refeicoes r
-            JOIN itens_refeicao i ON i.refeicao_id = r.id
-            WHERE r.usuario_id = UUID_TO_BIN(:userId) AND r.excluido_em IS NULL
+            JOIN itens_refeicao i ON i.refeicao_id=r.id
+            WHERE r.usuario_id=UUID_TO_BIN(:userId) AND r.excluido_em IS NULL
               AND r.consumida_em >= :from AND r.consumida_em < :to
-            """, new MapSqlParameterSource().addValue("userId", userId.toString())
-            .addValue("from", Timestamp.from(from)).addValue("to", Timestamp.from(to)),
-            rs -> rs.next() ? new DailyTotals(rs.getBigDecimal("calories"), rs.getBigDecimal("protein"),
-                rs.getBigDecimal("carbohydrates"), rs.getBigDecimal("fat"), rs.getBigDecimal("fiber"),
-                rs.getBigDecimal("sodium"), rs.getInt("item_count"), rs.getInt("incomplete_items"))
+            """, new MapSqlParameterSource()
+            .addValue("userId", userId.toString())
+            .addValue("from", Timestamp.from(from))
+            .addValue("to", Timestamp.from(to)),
+            rs -> rs.next() ? new DailyTotals(
+                rs.getBigDecimal("calories"), rs.getBigDecimal("protein"),
+                rs.getBigDecimal("carbohydrates"), rs.getBigDecimal("fat"),
+                rs.getBigDecimal("fiber"), rs.getBigDecimal("sodium"),
+                rs.getInt("item_count"), rs.getInt("incomplete_items"))
                 : new DailyTotals(null, null, null, null, null, null, 0, 0));
     }
 
@@ -182,11 +276,17 @@ public class MealRepository {
             .filter(value -> !value.isBlank())
             .toList();
     }
+
     private static UUID uuidOrNull(String value) {
         return value == null ? null : UUID.fromString(value);
     }
 
-    public record PreparedItem(FoodDetail food, BigDecimal quantity, Calculated calculated) {}
-    public record DailyTotals(BigDecimal calories, BigDecimal protein, BigDecimal carbohydrates, BigDecimal fat,
-                              BigDecimal fiber, BigDecimal sodium, int itemCount, int incompleteItems) {}
+    public record PreparedItem(FoodDetail food, BigDecimal quantity, Calculated calculated) {
+    }
+
+    public record DailyTotals(
+        BigDecimal calories, BigDecimal protein, BigDecimal carbohydrates, BigDecimal fat,
+        BigDecimal fiber, BigDecimal sodium, int itemCount, int incompleteItems
+    ) {
+    }
 }

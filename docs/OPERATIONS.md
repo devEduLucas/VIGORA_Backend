@@ -82,7 +82,7 @@ O projeto ainda não configura armazenamento de mídia/objetos/CDN, processament
 - [ ] Configurar CORS, TLS, rate limit, monitoramento, backups e alertas no host real.
 - [ ] Configurar e testar o provedor SMTP e o deep link/URL HTTPS de recuperação de senha.
 - [ ] Implementar e validar verificação de e-mail antes de abrir cadastro público.
-- [ ] Executar testes de integração HTTP dos controladores e isolamento entre usuários (incluindo CRUD de catálogos particulares e preservação de histórico).
+- [ ] Executar testes de integração HTTP dos controladores e isolamento entre usuários (catálogos, fichas, refeições e metas).
 - [ ] Validar exclusão/exportação com política de retenção aprovada.
-- [ ] Executar smoke test de cadastro, login, refresh, recuperação, ficha, sessão, refeição, meta e exclusão num ambiente de staging.
+- [ ] Executar smoke test de cadastro, login, refresh, recuperação, criação/edição/reordenação de ficha, sessão, criação/edição de refeição, metas e exclusão num ambiente de staging.
 - [ ] Revisão de segurança e privacidade aprovada.
