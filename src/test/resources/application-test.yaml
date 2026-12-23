@@ -1,0 +1,7 @@
+security:
+  jwt:
+    # Test-only key. Production must provide its own JWT_SECRET environment variable.
+    secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    issuer: vigora-test
+    access-token-ttl: PT15M
+    refresh-token-ttl: P30D

@@ -42,14 +42,15 @@ O aplicativo cliente será desenvolvido separadamente com React Native, Expo e T
 - [Baseline SQL e diagrama DBML](docs/database/README.md)
 - [Diagrama DBML](docs/database/fitness-api-erd.dbml)
 - [Padrões de contribuição](CONTRIBUTING.md)
+- [Módulo de identidade, autenticação e permissões](docs/IDENTITY.md)
 
 ## Estado atual do repositório
 
 O repositório contém o projeto inicial gerado pelo Spring Initializr: classe de inicialização, configuração mínima em src/main/resources/application.yaml, dependências em pom.xml, Maven Wrapper e teste inicial de carregamento do contexto.
 
-**Baseline SQL:** esta branch adiciona V1–V7 em src/main/resources/db/migration, com 35 tabelas e catálogo inicial de 20 exercícios, 38 variações, 16 grupos musculares e 27 equipamentos. O workflow database-migrations.yml executa as migrations em MySQL 8.4 e verifica constraints e seeds; a execução real no GitHub Actions ainda precisa ser confirmada antes de considerar o baseline aprovado.
+**Baseline SQL:** as migrations V1–V8 em src/main/resources/db/migration possuem 37 tabelas e catálogo inicial de 20 exercícios, 38 variações, 16 grupos musculares e 27 equipamentos. O workflow database-migrations.yml validou o baseline em MySQL 8.4, incluindo constraints, regras de unicidade, exclusão de conta e os 12 códigos de permissão com 21 associações de papel-permissão.
 
-**Ainda não implementado:** módulos Java de domínio, entidades JPA, repositories, services e controllers de negócio. Consulte docs/DATABASE.md e docs/database/README.md antes de alterar o schema.
+**Identidade:** a implementação inicial do módulo identity está nesta entrega: usuários, papéis, permissões, cadastro, autenticação stateless e rotação de refresh tokens. Os módulos training e nutrition continuam planejados e ainda não possuem regras de negócio implementadas.
 
 A estrutura Java gerada atualmente usa o pacote com.fitness.fitness_api. A organização modular descrita na documentação é o destino arquitetural planejado; a migração do pacote deve ocorrer em uma alteração própria e testada.
 

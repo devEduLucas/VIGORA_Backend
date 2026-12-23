@@ -1,0 +1,112 @@
+package com.fitness.fitness_api.identity.security;
+
+import tools.jackson.databind.json.JsonMapper;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.web.SecurityFilterChain;
+
+import java.io.IOException;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfiguration {
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(12);
+    }
+
+    @Bean
+    DaoAuthenticationProvider daoAuthenticationProvider(
+            UsuarioDetailsService usuarioDetailsService,
+            PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(usuarioDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        provider.setHideUserNotFoundExceptions(true);
+        return provider;
+    }
+
+    @Bean
+    AuthenticationManager authenticationManager(DaoAuthenticationProvider provider) {
+        return new org.springframework.security.authentication.ProviderManager(provider);
+    }
+
+    @Bean
+    JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        authoritiesConverter.setAuthoritiesClaimName("authorities");
+        authoritiesConverter.setAuthorityPrefix("");
+
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+        return converter;
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+            org.springframework.security.config.annotation.web.builders.HttpSecurity http,
+            JwtDecoder jwtDecoder,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            JsonMapper jsonMapper) throws Exception {
+
+        return http
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(exceptions -> exceptions
+                .authenticationEntryPoint((request, response, exception) ->
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.UNAUTHORIZED,
+                        "Não autenticado", "Autenticação necessária para acessar este recurso."))
+                .accessDeniedHandler((request, response, exception) ->
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.FORBIDDEN,
+                        "Acesso negado", "Você não possui permissão para executar esta ação.")))
+            .authorizeHttpRequests(authorize -> authorize
+                .requestMatchers(
+                    "/api/v1/auth/register",
+                    "/api/v1/auth/login",
+                    "/api/v1/auth/refresh",
+                    "/api/v1/auth/logout",
+                    "/actuator/health"
+                ).permitAll()
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(resourceServer -> resourceServer
+                .authenticationEntryPoint((request, response, exception) ->
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.UNAUTHORIZED,
+                        "Não autenticado", "Autenticação necessária para acessar este recurso."))
+                .accessDeniedHandler((request, response, exception) ->
+                    writeSecurityProblem(jsonMapper, response, HttpStatus.FORBIDDEN,
+                        "Acesso negado", "Você não possui permissão para executar esta ação."))
+                .jwt(jwt -> jwt
+                    .decoder(jwtDecoder)
+                    .jwtAuthenticationConverter(jwtAuthenticationConverter)))
+            .build();
+    }
+
+    private static void writeSecurityProblem(
+            JsonMapper jsonMapper,
+            jakarta.servlet.http.HttpServletResponse response,
+            HttpStatus status,
+            String title,
+            String detail) throws IOException {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        problem.setProperty("code", status == HttpStatus.UNAUTHORIZED
+            ? "AUTHENTICATION_REQUIRED" : "ACCESS_DENIED");
+
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        jsonMapper.writeValue(response.getOutputStream(), problem);
+    }
+}

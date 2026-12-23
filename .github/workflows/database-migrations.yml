@@ -82,8 +82,10 @@ jobs:
           role_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papeis;")"
           source_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM fontes_nutricionais WHERE codigo = 'TACO';")"
           accessory_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM variacao_equipamentos_auxiliares;")"
+          permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM permissoes;")"
+          role_permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papel_permissoes;")"
 
-          test "$table_count" -eq 35
+          test "$table_count" -eq 37
           test "$exercise_count" -eq 20
           test "$variation_count" -eq 38
           test "$muscle_count" -eq 16
@@ -92,6 +94,8 @@ jobs:
           test "$role_count" -eq 2
           test "$source_count" -eq 1
           test "$accessory_count" -eq 12
+          test "$permission_count" -eq 12
+          test "$role_permission_count" -eq 21
 
       - name: Verify official catalog uniqueness
         run: |
