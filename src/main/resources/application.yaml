@@ -50,6 +50,7 @@ security:
     token-ttl: ${PASSWORD_RESET_TOKEN_TTL:PT30M}
     mail-from: ${PASSWORD_RESET_MAIL_FROM:}
     reset-url: ${PASSWORD_RESET_URL:}
+    smtp-host: ${MAIL_HOST:}
 
   rate-limit:
     login-window: ${AUTH_LOGIN_RATE_WINDOW:PT15M}

@@ -40,7 +40,8 @@ class PasswordResetServiceTest {
 
     private PasswordResetService service;
     private final PasswordResetProperties properties = new PasswordResetProperties(
-        Duration.ofMinutes(30), "no-reply@vigora.example", "https://app.vigora.example/reset-password"
+        Duration.ofMinutes(30), "no-reply@vigora.example",
+        "https://app.vigora.example/reset-password", "smtp.vigora.example"
     );
 
     @BeforeEach
