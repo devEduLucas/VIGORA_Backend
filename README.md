@@ -1,8 +1,8 @@
 # VIGORA — Backend
 
-API da plataforma VIGORA, um aplicativo Android de treinamento físico e acompanhamento nutricional. O backend centraliza identidade, autenticação, catálogo de exercícios, fichas, sessões de treino, registros alimentares e futuras integrações com inteligência artificial.
+API REST do VIGORA, aplicativo Android de treinamento físico e acompanhamento nutricional. O backend é um monólito modular em Java/Spring Boot, com MySQL e Flyway.
 
-> **Status atual:** scaffold inicial do Spring Boot mais baseline relacional em revisão. Esta branch adiciona as migrations V1–V7, com 35 tabelas e seeds iniciais. As funcionalidades descritas nesta documentação representam o escopo planejado; módulos Java de domínio, entidades JPA, repositories e controllers de negócio ainda não foram implementados.
+> **Situação desta branch:** módulos de identidade, treinamento e nutrição implementados em escopo MVP, em revisão na [PR #4](https://github.com/devEduLucas/VIGORA_Backend/pull/4). A PR permanece em rascunho e não foi mesclada. O catálogo oficial de alimentos ainda depende da importação dos 597 registros da TACO; não há valores nutricionais fictícios no banco.
 
 ## Stack
 
@@ -10,84 +10,116 @@ API da plataforma VIGORA, um aplicativo Android de treinamento físico e acompan
 |---|---|
 | Java | 21 |
 | Spring Boot | 4.2.1 |
-| Maven | Maven Wrapper |
 | Spring MVC | API REST |
-| Spring Data JPA / Hibernate | Persistência relacional |
-| Spring Security | Autenticação e autorização |
-| Bean Validation | Validação de entradas |
-| Flyway | Versionamento do schema |
-| MySQL | 8.4 LTS — versão-alvo |
-| Lombok | Redução de código repetitivo |
-| Spring Boot Actuator | Health checks e observabilidade |
-| JUnit / Testcontainers | Testes planejados |
+| Spring Security | JWT, autenticação e autorização |
+| Spring Data JPA / Hibernate | Identidade e persistência |
+| Spring JDBC | Consultas e escrita dos agregados de treino/nutrição |
+| Jakarta Bean Validation | Validação de entrada |
+| MySQL | 8.4 LTS |
+| Flyway | Migrations V1–V10 |
+| Maven Wrapper | Build |
+| JUnit 5 / Mockito | Testes unitários |
+| Spring Boot Actuator | Health check |
 
-O projeto usa o starter MVC do Spring Boot 4 (spring-boot-starter-webmvc) e o módulo flyway-mysql.
+## Módulos
 
-**Banco recomendado:** MySQL 8.4 LTS. O MySQL 8.0 chegou ao fim de vida em abril de 2026. Consulte as [notas oficiais do MySQL 8.0](https://dev.mysql.com/doc/relnotes/mysql/8.0/en/) e o [aviso de ciclo de vida da Oracle](https://www.mysql.com/support/eol-notice.html).
+- **identity:** cadastro, login, JWT, refresh-token rotation, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
+- **training:** catálogo de exercícios oficiais e particulares, variações, equipamentos, grupos musculares, fichas, dias, exercícios prescritos, sessões, histórico, snapshots e sincronização idempotente.
+- **nutrition:** alimentos globais/particulares, nutrientes, porções, conversões explícitas, refeições com snapshots nutricionais, metas e resumo diário.
 
-## Objetivos do produto
-
-A VIGORA reúne dois domínios independentes:
-
-- **Treinamento:** catálogo de exercícios e variações, fichas personalizadas, séries, cargas, sessões, histórico e evolução.
-- **Nutrição:** catálogo de alimentos, porções, refeições, calorias, macronutrientes, metas e histórico alimentar.
-
-O aplicativo cliente será desenvolvido separadamente com React Native, Expo e TypeScript. A primeira plataforma será Android.
+A IA, hidratação, planejamento de refeições, lista de compras, barcode/Open Food Facts, mídia externa e visualização 3D permanecem fora deste MVP, conforme o escopo de produto.
 
 ## Documentação
 
-- [Visão do produto e escopo funcional](docs/PROJECT_OVERVIEW.md)
-- [Arquitetura e contratos da API](docs/ARCHITECTURE.md)
-- [Modelo de dados e checklist do banco](docs/DATABASE.md)
-- [Baseline SQL e diagrama DBML](docs/database/README.md)
-- [Diagrama DBML](docs/database/fitness-api-erd.dbml)
-- [Padrões de contribuição](CONTRIBUTING.md)
-- [Módulo de identidade, autenticação e permissões](docs/IDENTITY.md)
+- [Visão do produto](docs/PROJECT_OVERVIEW.md)
+- [Arquitetura](docs/ARCHITECTURE.md)
+- [Identidade e autenticação](docs/IDENTITY.md)
+- [Treinamento e sessões](docs/TRAINING.md)
+- [Nutrição e cálculos](docs/NUTRITION.md)
+- [Operação e deploy](docs/OPERATIONS.md)
+- [Modelo de dados](docs/DATABASE.md)
+- [Baseline e DER](docs/database/README.md)
+- [Contribuição](CONTRIBUTING.md)
 
-## Estado atual do repositório
+## Migrations
 
-O repositório contém o projeto inicial gerado pelo Spring Initializr: classe de inicialização, configuração mínima em src/main/resources/application.yaml, dependências em pom.xml, Maven Wrapper e teste inicial de carregamento do contexto.
+- V1–V8: baseline relacional e catálogo inicial, incluindo identidade e permissões.
+- V9: permissão `EXERCISE_WRITE_SELF` para criação de exercícios particulares por usuários.
+- V10: hash SHA-256 do payload de sincronização de sessão, usado para detectar reenvios idempotentes.
 
-**Baseline SQL:** as migrations V1–V8 em src/main/resources/db/migration possuem 37 tabelas e catálogo inicial de 20 exercícios, 38 variações, 16 grupos musculares e 27 equipamentos. O workflow database-migrations.yml validou o baseline em MySQL 8.4, incluindo constraints, regras de unicidade, exclusão de conta e os 12 códigos de permissão com 21 associações de papel-permissão.
-
-**Identidade:** a implementação inicial do módulo identity está nesta entrega: usuários, papéis, permissões, cadastro, autenticação stateless e rotação de refresh tokens. Os módulos training e nutrition continuam planejados e ainda não possuem regras de negócio implementadas.
-
-A estrutura Java gerada atualmente usa o pacote com.fitness.fitness_api. A organização modular descrita na documentação é o destino arquitetural planejado; a migração do pacote deve ocorrer em uma alteração própria e testada.
+As migrations V1–V10 são aplicadas em ordem numérica e validadas em MySQL 8.4 no GitHub Actions. Não edite migrations já aplicadas em ambientes compartilhados; crie uma nova versão Flyway.
 
 ## Pré-requisitos
 
 - JDK 21.
+- MySQL 8.4.
 - Git.
-- MySQL 8.4 LTS para desenvolvimento integrado ao banco.
-- Docker, recomendado para testes de integração com Testcontainers.
+- Docker é recomendado para executar MySQL local e reproduzir a CI.
 
-## Executar o scaffold
+Crie um banco vazio chamado `vigora_db` e configure as variáveis abaixo. Gere uma chave forte para JWT com `openssl rand -base64 32`; use o resultado como valor de `JWT_SECRET`.
 
-Linux / macOS / Git Bash:
+| Variável | Obrigatória | Padrão |
+|---|---:|---|
+| `DB_URL` | Não | `jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` |
+| `DB_USERNAME` | Não | `root` |
+| `DB_PASSWORD` | Não | vazio (somente desenvolvimento local) |
+| `JWT_SECRET` | **Sim** | Sem padrão; Base64 com pelo menos 32 bytes |
+| `JWT_ISSUER` | Não | `vigora-backend` |
+| `JWT_ACCESS_TOKEN_TTL` | Não | `PT15M` |
+| `JWT_REFRESH_TOKEN_TTL` | Não | `P30D` |
+| `PORT` | Não | `8080` |
 
+Exemplo Linux/macOS/Git Bash:
+
+    export DB_URL='jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
+    export DB_USERNAME='root'
+    export DB_PASSWORD='sua_senha_local'
+    export JWT_SECRET="$(openssl rand -base64 32)"
     ./mvnw clean verify
     ./mvnw spring-boot:run
 
-Windows:
+Windows PowerShell:
 
-    mvnw.cmd clean verify
-    mvnw.cmd spring-boot:run
+    $env:DB_URL = "jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+    $env:DB_USERNAME = "root"
+    $env:DB_PASSWORD = "sua_senha_local"
+    $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    .\mvnw.cmd clean verify
+    .\mvnw.cmd spring-boot:run
 
-Neste estágio, a configuração da aplicação contém apenas o nome do serviço. A conexão com MySQL, as variáveis de ambiente e as migrations serão adicionadas após a aprovação do schema.
+O Flyway aplica as migrations na inicialização. O Hibernate usa `ddl-auto: validate`; não altera o schema automaticamente.
 
-## Diretrizes arquiteturais
+## Endpoints principais
 
-1. Começar pelo backend e validar cada módulo antes da integração mobile correspondente.
-2. Manter um **monólito modular**, sem dividir o sistema em microsserviços prematuramente.
-3. Separar os módulos identity, training, nutrition, ai e shared.
-4. Fazer os módulos conversarem por interfaces e contratos explícitos; não acessar repositórios internos de outro módulo.
-5. Versionar toda alteração do banco com Flyway.
-6. Preservar snapshots para que alterações futuras em fichas e alimentos não reescrevam históricos.
-7. Usar UUIDs para suportar sincronização idempotente do aplicativo offline.
-8. Proteger dados pessoais e nutricionais e oferecer mecanismos de exportação e exclusão de conta.
+Todos os endpoints de negócio ficam sob `/api/v1`. Os contratos completos, permissões e exemplos estão nos documentos de cada módulo.
 
-## Fluxo de contribuição
+| Área | Prefixo |
+|---|---|
+| Cadastro/autenticação | `/auth` |
+| Usuário/perfil/medidas/objetivos | `/users/me` |
+| Exercícios/equipamentos/músculos | `/exercises`, `/equipment`, `/muscle-groups` |
+| Fichas e dias | `/workouts`, `/workout-days` |
+| Sessões e histórico | `/training-sessions` |
+| Alimentos | `/nutrition/foods` |
+| Refeições | `/nutrition/meals` |
+| Metas e resumo diário | `/nutrition/goals`, `/nutrition/summary/daily` |
 
-Não desenvolver diretamente na main. Criar uma branch curta e específica, implementar uma mudança coesa, executar os testes e abrir Pull Request.
+Rotas protegidas exigem `Authorization: Bearer <accessToken>`. O cadastro cria a role `USER); as permissões são incluídas no JWT.
 
-Consulte [CONTRIBUTING.md](CONTRIBUTING.md) para os padrões de branches, commits e PRs.
+## Qualidade e CI
+
+Executar localmente:
+
+    ./mvnw clean verify
+
+Os workflows do GitHub Actions validam:
+- build e testes Maven com Java 21 e MySQL 8.4;
+- aplicação de todas as migrations num banco vazio MySQL 8.4;
+- catálogo, constraints e regras de unicidade;
+- ordem transacional da exclusão de conta.
+
+Os testes unitários cobrem atualmente regras de autenticação/permissões, estimativa MET, hash/idempotência, cálculo nutricional, conversão por densidade/porções e IMC. Os fluxos HTTP e os repositórios de domínio ainda precisam de cobertura de integração mais ampla antes da produção.
+
+## Regras de contribuição
+
+Não desenvolver diretamente na `main). Abra uma branch específica, use commits pequenos e descritivos, execute os testes e abra uma Pull Request. Não mescle a PR de MVP sem revisão funcional e operacional.
