@@ -55,6 +55,12 @@ class PrivateFoodLifecycleIntegrationTest {
         assertEquals(0, new BigDecimal("250").compareTo(updatedFood.nutrients().stream()
             .filter(n -> "ENERGY_KCAL".equals(n.code())).findFirst().orElseThrow().quantityPer100()));
 
+        UUID updatedPortionId = updatedFood.portions().getFirst().id();
+        assertTrue(foods.updatePrivate(owner, foodId, updateRequest));
+        FoodDetail repeatedUpdate = foods.find(owner, foodId).orElseThrow();
+        assertEquals(updatedPortionId, repeatedUpdate.portions().getFirst().id(),
+            "An identical food PUT must preserve the existing portion identity.");
+
         MealDetail historicalMeal = meals.find(owner, mealId).orElseThrow();
         assertEquals("Private oats", historicalMeal.items().getFirst().foodName());
         assertEquals(new BigDecimal("100.000"), historicalMeal.items().getFirst().caloriesKcal());

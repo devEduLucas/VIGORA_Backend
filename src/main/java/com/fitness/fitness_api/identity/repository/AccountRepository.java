@@ -40,10 +40,14 @@ public class AccountRepository {
  }
  private List<Map<String,Object>> rows(String sql,UUID u){return jdbc.queryForList(sql,Map.of("u",u.toString()));}
  public String passwordHash(UUID u){
-  List<String> rows=jdbc.query("SELECT senha_hash FROM usuarios WHERE id=UUID_TO_BIN(:u) AND status='ATIVO'",
-   Map.of("u",u.toString()),(rs,n)->rs.getString(1));return rows.stream().findFirst().orElse(null);
+  List<String> rows=jdbc.query("""
+   SELECT senha_hash FROM usuarios
+   WHERE id=UUID_TO_BIN(:u) AND status='ATIVO' AND email_verificado_em IS NOT NULL
+   """,Map.of("u",u.toString()),(rs,n)->rs.getString(1));
+  return rows.stream().findFirst().orElse(null);
  }
- @Transactional public void delete(UUID u){
+ @Transactional public boolean delete(UUID u){
+  if(!lockActiveUser(u))return false;
   jdbc.update("INSERT INTO solicitacoes_exclusao_conta(id,usuario_id,status) VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:u),'SOLICITADA')",
    new MapSqlParameterSource().addValue("id",UUID.randomUUID().toString()).addValue("u",u.toString()));
   jdbc.update("UPDATE solicitacoes_exclusao_conta SET status='CONCLUIDA',concluida_em=CURRENT_TIMESTAMP(6) WHERE usuario_id=UUID_TO_BIN(:u) AND status='SOLICITADA'",
@@ -53,6 +57,14 @@ public class AccountRepository {
   jdbc.update("DELETE FROM variacoes_exercicios WHERE proprietario_usuario_id=UUID_TO_BIN(:u) OR exercicio_id IN (SELECT id FROM exercicios WHERE proprietario_usuario_id=UUID_TO_BIN(:u))",
    Map.of("u",u.toString()));
   jdbc.update("DELETE FROM exercicios WHERE proprietario_usuario_id=UUID_TO_BIN(:u)",Map.of("u",u.toString()));
-  jdbc.update("DELETE FROM usuarios WHERE id=UUID_TO_BIN(:u)",Map.of("u",u.toString()));
+  return jdbc.update("DELETE FROM usuarios WHERE id=UUID_TO_BIN(:u) AND status='ATIVO'",
+   Map.of("u",u.toString()))==1;
+ }
+ private boolean lockActiveUser(UUID userId){
+  return !jdbc.query("""
+   SELECT 1 FROM usuarios
+   WHERE id=UUID_TO_BIN(:u) AND status='ATIVO' AND email_verificado_em IS NOT NULL
+   FOR UPDATE
+   """,Map.of("u",userId.toString()),(rs,n)->rs.getInt(1)).isEmpty();
  }
 }

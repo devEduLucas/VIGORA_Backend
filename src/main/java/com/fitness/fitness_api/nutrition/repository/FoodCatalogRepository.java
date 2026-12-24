@@ -167,6 +167,11 @@ public class FoodCatalogRepository {
             return false;
         }
 
+        FoodDetail current = find(user, foodId).orElseThrow();
+        if (sameFood(current, request)) {
+            return true;
+        }
+
         jdbc.update("""
             UPDATE alimentos
             SET nome = :name, marca = :brand, categoria = :category, preparacao = :preparation,
@@ -212,6 +217,67 @@ public class FoodCatalogRepository {
             }
         }
         return true;
+    }
+
+    private boolean sameFood(FoodDetail current, CreateFoodRequest request) {
+        if (!Objects.equals(current.name(), request.name().trim())
+                || !Objects.equals(current.brand(), request.brand())
+                || !Objects.equals(current.category(), request.category())
+                || !Objects.equals(current.preparation(), request.preparation())
+                || !Objects.equals(current.baseMeasure(), request.baseMeasure())
+                || !sameDecimal(current.densityGramsPerMl(), request.densityGramsPerMl())) {
+            return false;
+        }
+
+        List<NutrientInput> nutrients = request.nutrients().stream()
+            .sorted(Comparator.comparing(NutrientInput::code))
+            .toList();
+        if (current.nutrients().size() != nutrients.size()) {
+            return false;
+        }
+        for (int index = 0; index < nutrients.size(); index++) {
+            NutrientValue stored = current.nutrients().get(index);
+            NutrientInput requested = nutrients.get(index);
+            if (!Objects.equals(stored.code(), requested.code())
+                    || !sameDecimal(stored.quantityPer100(), requested.quantityPer100())) {
+                return false;
+            }
+        }
+
+        List<PortionInput> requestedPortions = request.portions() == null
+            ? List.of()
+            : request.portions();
+        if (current.portions().size() != requestedPortions.size()) {
+            return false;
+        }
+        List<FoodPortion> remainingPortions = new ArrayList<>(current.portions());
+        for (PortionInput requested : requestedPortions) {
+            int match = -1;
+            for (int index = 0; index < remainingPortions.size(); index++) {
+                if (samePortion(remainingPortions.get(index), requested)) {
+                    match = index;
+                    break;
+                }
+            }
+            if (match < 0) {
+                return false;
+            }
+            remainingPortions.remove(match);
+        }
+        return remainingPortions.isEmpty();
+    }
+
+    private boolean samePortion(FoodPortion stored, PortionInput requested) {
+        return Objects.equals(stored.name(), requested.name().trim())
+            && sameDecimal(stored.referenceQuantity(), requested.referenceQuantity())
+            && Objects.equals(stored.referenceUnit(), requested.referenceUnit())
+            && sameDecimal(stored.equivalentGrams(), requested.equivalentGrams())
+            && sameDecimal(stored.equivalentMl(), requested.equivalentMl())
+            && stored.standard() == requested.standard();
+    }
+
+    private static boolean sameDecimal(java.math.BigDecimal left, java.math.BigDecimal right) {
+        return left == right || (left != null && right != null && left.compareTo(right) == 0);
     }
 
     @Transactional
