@@ -40,6 +40,18 @@ Configure `CORS_ALLOWED_ORIGINS` com os domínios completos, por exemplo `https:
 
 SMTP deve usar TLS/STARTTLS, credenciais de um remetente validado e timeouts finitos. Não coloque credenciais de e-mail no repositório. Em produção, use URL HTTPS do app e valide o domínio do remetente no provedor.
 
+## Ambiente local com Docker Compose
+
+O compose.yaml inicia MySQL 8.4 e API em containers separados. O serviço da API só inicia depois do health check do banco; então Spring Boot conecta e Flyway aplica V1–V15. O Hibernate permanece em ddl-auto=validate.
+
+- Copie .env.example para .env e substitua as senhas de exemplo.
+- Gere JWT_SECRET com 32 bytes aleatórios codificados em Base64.
+- Execute docker compose up --build -d e acompanhe docker compose logs -f api.
+- API: http://localhost:8080; health check: /actuator/health.
+- O volume vigora_mysql_data mantém os dados entre reinicializações. docker compose down -v apaga o volume.
+- O MySQL não publica a porta 3306 no host, evitando conflito com uma instalação local.
+- Não versione o arquivo .env. SMTP é opcional no desenvolvimento e necessário para testar recuperação por e-mail.
+
 ## Banco
 
 - Alvo: MySQL 8.4.

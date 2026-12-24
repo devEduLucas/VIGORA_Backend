@@ -41,6 +41,31 @@ IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Fa
 - [Estratégia de testes](docs/TESTING.md)
 - [Contribuição](CONTRIBUTING.md)
 
+## Executar com Docker
+
+Com Docker Desktop instalado, o Compose sobe MySQL 8.4 e a API Java 21. O volume preserva os dados; no primeiro início, Flyway aplica V1–V15. Não é necessário instalar Java, Maven ou MySQL no Windows para executar esta configuração.
+
+1. Copie o arquivo de exemplo: CMD: copy .env.example .env (PowerShell: Copy-Item .env.example .env).
+2. Edite .env e substitua as senhas de exemplo. Gere uma chave JWT no PowerShell com:
+
+    $bytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $rng.GetBytes($bytes)
+    [Convert]::ToBase64String($bytes)
+
+3. Copie o resultado para JWT_SECRET e execute:
+
+    docker compose up --build -d
+
+4. Acompanhe a API e as migrations:
+
+    docker compose logs -f api
+
+API: http://localhost:8080  
+Health check: http://localhost:8080/actuator/health
+
+Para parar sem apagar o banco: docker compose down. Os dados ficam no volume vigora_mysql_data. Não use docker compose down -v, exceto quando quiser apagar o banco local. O arquivo .env contém segredos e não deve ser enviado ao Git.
+
 ## Banco e migrations
 
 V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos; V14 amplia a atribuição nutricional do snapshot; V15 adiciona buckets compartilhados de rate limiting para autenticação. A tabela de tokens de recuperação já existe desde V1 e é reutilizada sem alterar migrations aplicadas.

@@ -6,7 +6,7 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 
 ## Autenticação e segurança
 
-- Senhas com BCrypt work factor 12, mínimo de 12 caracteres e máximo de 72 bytes UTF-8.
+- Senhas com BCrypt work factor 12, mínimo de 8 caracteres e máximo de 72 bytes UTF-8.
 - Access token HS256, 15 minutos por padrão; issuer validado.
 - Refresh tokens aleatórios opacos, armazenados como SHA-256; duração padrão 30 dias, rotação sob lock e revogação da família quando há reutilização de token revogado.
 - API stateless. Rotas privadas exigem `Authorization: Bearer <accessToken>`.

@@ -27,11 +27,31 @@ class AuthenticationFlowHttpIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JsonMapper jsonMapper;
 
+
+    @Test
+    void registerRejectsPasswordsShorterThanEightCharacters() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                .with(request -> {
+                    request.setRemoteAddr("198.51.100.92");
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "nomeCompleto", "Short Password User",
+                    "email", "short-password-" + UUID.randomUUID() + "@vigora.invalid",
+                    "senha", "Senha7!"
+                ))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors.senha")
+                .value("A senha deve ter entre 8 e 72 caracteres."));
+    }
+
     @Test
     @Transactional
     void registerLoginRefreshAndReplayProtectionWorkThroughTheRealHttpSecurityChain() throws Exception {
         String email = "http-flow-" + UUID.randomUUID() + "@vigora.invalid";
-        String password = "SenhaSegura123!";
+        String password = "Senha8!a";
         String clientIp = "198.51.100.91";
 
         MvcResult registration = mockMvc.perform(post("/api/v1/auth/register")
