@@ -69,6 +69,8 @@ public final class NutritionDtos {
                              BigDecimal carbohydrateGrams, BigDecimal fatGrams, BigDecimal fiberGrams,
                              int incompleteNutritionItems) {}
 
+    public record GoalEndRequest(@NotNull LocalDate endsOn) {}
+
     public record GoalRequest(
         @DecimalMin("0.0") @Digits(integer = 7, fraction = 2) BigDecimal caloriesKcal,
         @DecimalMin("0.0") @Digits(integer = 6, fraction = 2) BigDecimal proteinGrams,

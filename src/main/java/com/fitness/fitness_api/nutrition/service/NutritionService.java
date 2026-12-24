@@ -1,6 +1,9 @@
 package com.fitness.fitness_api.nutrition.service;
 
 import com.fitness.fitness_api.shared.api.ApiException;
+import com.fitness.fitness_api.nutrition.exception.GoalOwnerNotFoundException;
+import com.fitness.fitness_api.nutrition.exception.GoalPeriodOverlapException;
+import com.fitness.fitness_api.nutrition.exception.InvalidGoalPeriodException;
 import com.fitness.fitness_api.nutrition.dto.NutritionDtos.*;
 import com.fitness.fitness_api.nutrition.repository.*;
 import com.fitness.fitness_api.nutrition.repository.MealRepository.*;
@@ -74,11 +77,26 @@ public class NutritionService {
     @Transactional
     public MealDetail createMeal(UUID userId, CreateMealRequest request) {
         String zone = foods.userTimeZone(userId);
-        List<PreparedItem> prepared = new ArrayList<>();
+        List<PreparedItem> prepared = prepareMealItems(userId, request);
+        UUID mealId = meals.create(userId, request, zone, prepared);
+        return getMeal(userId, mealId);
+    }
 
+    @Transactional
+    public MealDetail updateMeal(UUID userId, UUID mealId, CreateMealRequest request) {
+        List<PreparedItem> prepared = prepareMealItems(userId, request);
+        if (!meals.update(userId, mealId, request, prepared)) {
+            throw ApiException.notFound("MEAL_NOT_FOUND", "Refeição não encontrada.");
+        }
+        return getMeal(userId, mealId);
+    }
+
+    private List<PreparedItem> prepareMealItems(UUID userId, CreateMealRequest request) {
+        List<PreparedItem> prepared = new ArrayList<>();
         for (MealItemInput input : request.items()) {
             FoodDetail food = getFood(userId, input.foodId());
             FoodPortion portion = null;
+
             if (input.portionId() != null) {
                 portion = foods.findPortion(input.foodId(), input.portionId())
                     .orElseThrow(() -> ApiException.badRequest(
@@ -92,9 +110,7 @@ public class NutritionService {
                 throw ApiException.badRequest("INVALID_FOOD_QUANTITY", exception.getMessage());
             }
         }
-
-        UUID mealId = meals.create(userId, request, zone, prepared);
-        return getMeal(userId, mealId);
+        return List.copyOf(prepared);
     }
 
     @Transactional(readOnly = true)
@@ -121,22 +137,52 @@ public class NutritionService {
 
     @Transactional
     public Goal createGoal(UUID userId, GoalRequest request) {
-        if (request.endsOn() != null && request.endsOn().isBefore(request.startsOn())) {
-            throw ApiException.badRequest("INVALID_GOAL_PERIOD",
-                "A data final da meta não pode anteceder a inicial.");
-        }
-        if (request.caloriesKcal() == null && request.proteinGrams() == null
-                && request.carbohydrateGrams() == null && request.fatGrams() == null
-                && request.fiberGrams() == null) {
-            throw ApiException.badRequest("EMPTY_GOAL", "Informe pelo menos um valor de meta.");
-        }
+        validateGoalRequest(request);
         try {
             UUID id = goals.create(userId, request);
-            return goals.current(userId, request.startsOn())
-                .filter(goal -> goal.id().equals(id))
-                .orElseThrow();
-        } catch (IllegalStateException exception) {
+            return goals.find(userId, id).orElseThrow();
+        } catch (GoalPeriodOverlapException exception) {
             throw ApiException.conflict("GOAL_PERIOD_OVERLAP", exception.getMessage());
+        } catch (GoalOwnerNotFoundException exception) {
+            throw ApiException.notFound("USER_NOT_FOUND", "Usuário não encontrado.");
+        }
+    }
+
+    @Transactional
+    public Goal updateGoal(UUID userId, UUID goalId, GoalRequest request) {
+        validateGoalRequest(request);
+        try {
+            if (!goals.update(userId, goalId, request)) {
+                throw ApiException.notFound("GOAL_NOT_FOUND", "Meta nutricional não encontrada.");
+            }
+            return goals.find(userId, goalId).orElseThrow();
+        } catch (GoalPeriodOverlapException exception) {
+            throw ApiException.conflict("GOAL_PERIOD_OVERLAP", exception.getMessage());
+        } catch (GoalOwnerNotFoundException exception) {
+            throw ApiException.notFound("USER_NOT_FOUND", "Usuário não encontrado.");
+        }
+    }
+
+    @Transactional
+    public Goal endGoal(UUID userId, UUID goalId, GoalEndRequest request) {
+        Goal existing = goals.find(userId, goalId)
+            .orElseThrow(() -> ApiException.notFound("GOAL_NOT_FOUND", "Meta nutricional não encontrada."));
+        if (request.endsOn().isBefore(existing.startsOn())) {
+            throw ApiException.badRequest("INVALID_GOAL_PERIOD",
+                "A data de encerramento não pode anteceder o início da meta.");
+        }
+        try {
+            if (!goals.close(userId, goalId, request.endsOn())) {
+                throw ApiException.conflict("GOAL_END_CONFLICT",
+                    "Não foi possível encerrar a meta com o período informado.");
+            }
+            return goals.find(userId, goalId).orElseThrow();
+        } catch (GoalPeriodOverlapException exception) {
+            throw ApiException.conflict("GOAL_PERIOD_OVERLAP", exception.getMessage());
+        } catch (InvalidGoalPeriodException exception) {
+            throw ApiException.badRequest("INVALID_GOAL_PERIOD", exception.getMessage());
+        } catch (GoalOwnerNotFoundException exception) {
+            throw ApiException.notFound("USER_NOT_FOUND", "Usuário não encontrado.");
         }
     }
 
@@ -177,8 +223,20 @@ public class NutritionService {
         }
     }
 
+    private void validateGoalRequest(GoalRequest request) {
+        if (request.endsOn() != null && request.endsOn().isBefore(request.startsOn())) {
+            throw ApiException.badRequest("INVALID_GOAL_PERIOD",
+                "A data final da meta não pode anteceder a inicial.");
+        }
+        if (request.caloriesKcal() == null && request.proteinGrams() == null
+                && request.carbohydrateGrams() == null && request.fatGrams() == null
+                && request.fiberGrams() == null) {
+            throw ApiException.badRequest("EMPTY_GOAL", "Informe pelo menos um valor de meta.");
+        }
+    }
+
     private void validatePage(int page, int size) {
-        if (page < 0 || size < 1 || size > 100) {
+        if (page < 0 || page > 1_000_000 || size < 1 || size > 100) {
             throw ApiException.badRequest("INVALID_PAGE", "Parâmetros de paginação inválidos.");
         }
     }

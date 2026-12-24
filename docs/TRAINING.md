@@ -33,11 +33,15 @@ As listagens aceitam `q`, `category`, `page` e `size`. O limite de página é 10
 | PATCH | `/api/v1/workouts/{id}` | `WORKOUT_WRITE` |
 | DELETE | `/api/v1/workouts/{id}` | `WORKOUT_WRITE` |
 | POST | `/api/v1/workouts/{id}/days` | `WORKOUT_WRITE` |
+| PUT | `/api/v1/workouts/{id}/days/order` | `WORKOUT_WRITE` |
+| PUT | `/api/v1/workout-days/{id}` | `WORKOUT_WRITE` |
 | POST | `/api/v1/workout-days/{id}/exercises` | `WORKOUT_WRITE` |
+| PUT | `/api/v1/workout-days/{id}/exercises/order` | `WORKOUT_WRITE` |
+| PUT | `/api/v1/workout-exercises/{id}` | `WORKOUT_WRITE` |
 | DELETE | `/api/v1/workout-days/{id}` | `WORKOUT_WRITE` |
 | DELETE | `/api/v1/workout-exercises/{id}` | `WORKOUT_WRITE` |
 
-A ficha pertence ao usuário que a criou. Cada dia e exercício recebe uma ordem gerada pelo servidor. A inclusão de dias/exercícios bloqueia a linha agregadora em transação antes de calcular a próxima ordem, reduzindo colisões concorrentes. A prescrição aceita repetições mínima/máxima, carga-alvo, descanso, duração, distância, RPE e observações; o intervalo de repetições e as ordens são validados.
+A ficha pertence ao usuário que a criou. Cada dia e exercício recebe uma ordem gerada pelo servidor. A inclusão de dias/exercícios bloqueia a linha agregadora em transação antes de calcular a próxima ordem, reduzindo colisões concorrentes. O limite atual é de 100 dias por ficha e 100 exercícios por dia. PUT de dia e exercício planejado substitui os campos editáveis e as prescrições da entidade. As operações de reordenação exigem a lista completa e sem IDs repetidos; o serviço aplica uma faixa temporária de posições dentro da mesma transação para evitar colisões nos índices únicos. A prescrição aceita repetições mínima/máxima, carga-alvo, descanso, duração, distância, RPE e observações; o intervalo de repetições e as ordens são validados.
 
 A exclusão da ficha é lógica, para não reescrever o histórico. A exclusão de um dia/exercício remove a estrutura planejada e mantém os snapshots da sessão já executada, conforme as FKs do schema.
 
@@ -101,4 +105,4 @@ Se a sessão não foi iniciada a partir de uma ficha, envie `workoutId` e `worko
 
 ## Limites conhecidos
 
-O contrato atual é um snapshot completo por sessão: não mescla incrementalmente novos eventos em uma sessão já sincronizada; um payload alterado com o mesmo ID é recusado. Atualização/reordenação de dias/exercícios, upload/gestão de mídias, analytics de evolução e sincronização incremental continuam como próximos incrementos, não devem ser presumidos disponíveis.
+O contrato atual é um snapshot completo por sessão: não mescla incrementalmente novos eventos em uma sessão já sincronizada; um payload alterado com o mesmo ID é recusado. Upload/gestão de mídias, analytics de evolução e sincronização incremental continuam como próximos incrementos, não devem ser presumidos disponíveis. Sessões concluídas continuam snapshots imutáveis; editar a ficha não reescreve exercícios/séries já executados.

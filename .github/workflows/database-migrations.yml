@@ -2,10 +2,6 @@ name: Database migrations
 
 on:
   pull_request:
-    branches: [main]
-    paths:
-      - 'src/main/resources/db/migration/**'
-      - '.github/workflows/database-migrations.yml'
   push:
     branches: [main]
     paths:
