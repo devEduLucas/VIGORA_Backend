@@ -2,7 +2,7 @@
 
 API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
 
-> **Escopo implementado:** identidade e ciclo de vida da conta; catálogo oficial e particular; manutenção de fichas e prescrições; sessões offline idempotentes com snapshots; catálogo TACO, refeições e metas nutricionais. A prontidão para produção ainda depende de verificação de e-mail, configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
+> **Escopo implementado:** identidade e ciclo de vida da conta; catálogo oficial e particular; manutenção de fichas e prescrições; sessões offline idempotentes com snapshots; catálogo TACO, refeições e metas nutricionais. A prontidão para produção ainda depende de configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
 
 ## Stack
 
@@ -15,14 +15,14 @@ API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricion
 | Spring JDBC | consultas/transações dos agregados de treino e nutrição |
 | Jakarta Bean Validation | validação de entrada |
 | MySQL | 8.4 |
-| Flyway | migrations V1–V15 |
+| Flyway | migrations V1–V16 |
 | JUnit 5 / Mockito | testes unitários e de integração |
 | Maven Wrapper | build e verificação |
 | Spring Boot Actuator | health checks |
 
 ## Módulos
 
-- **identity:** cadastro, login, JWT, rotação de refresh token, rate limiting compartilhado, recuperação de senha por token de uso único via SMTP, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
+- **identity:** cadastro com verificação de e-mail antes de liberar login, JWT, rotação de refresh token, rate limiting compartilhado, recuperação de senha por token de uso único via SMTP, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
 - **training:** catálogo oficial e particular de exercícios, CRUD de exercícios/variações particulares com soft delete, edição/reordenação de dias e exercícios planejados, prescrição por série, sessões e snapshots históricos imutáveis, histórico e sincronização offline idempotente.
 - **nutrition:** catálogo oficial TACO e alimentos particulares com CRUD e soft delete, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com edição e snapshots nutricionais atômicos, metas com edição/encerramento e resumo diário.
 
@@ -43,9 +43,9 @@ IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Fa
 
 ## Banco e migrations
 
-V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos; V14 amplia a atribuição nutricional do snapshot; V15 adiciona buckets compartilhados de rate limiting para autenticação. A tabela de tokens de recuperação já existe desde V1 e é reutilizada sem alterar migrations aplicadas.
+V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos; V14 amplia a atribuição nutricional do snapshot; V15 adiciona buckets compartilhados de rate limiting para autenticação; V16 adiciona tokens de verificação de e-mail de uso único e faz backfill de contas anteriormente ativas como verificadas. As tabelas de tokens de recuperação e verificação armazenam somente hashes, nunca os valores enviados ao usuário.
 
-Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V15 na ordem numérica em MySQL 8.4 e verifica contagem e integridade dos dados oficiais.
+Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V16 na ordem numérica em MySQL 8.4 e verifica contagem e integridade dos dados oficiais.
 
 ## Configuração local
 
@@ -61,7 +61,10 @@ Pré-requisitos: JDK 21, MySQL 8.4, Git. Crie um schema vazio chamado `vigora_db
 | `JWT_ACCESS_TOKEN_TTL` | Não | `PT15M` |
 | `JWT_REFRESH_TOKEN_TTL` | Não | `P30D` |
 | `CORS_ALLOWED_ORIGINS` | Não | vazio; origens exatas separadas por vírgula |
-| `MAIL_HOST` | Para recuperação | sem padrão |
+| `EMAIL_VERIFICATION_MAIL_FROM` | Para cadastro | remetente SMTP verificado |
+| `EMAIL_VERIFICATION_URL` | Para cadastro | URL HTTPS do cliente para confirmação |
+| `EMAIL_VERIFICATION_TOKEN_TTL` | Não | `PT24H` (máximo `PT72H`) |
+| `MAIL_HOST` | Para cadastro e recuperação | sem padrão |
 | `MAIL_PORT` | Não | `587` |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | Conforme SMTP | sem padrão |
 | `PASSWORD_RESET_MAIL_FROM` | Para recuperação | sem padrão |
@@ -95,7 +98,7 @@ $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberG
 .mvnw.cmd spring-boot:run
 ```
 
-Nunca versione ou registre o valor de `JWT_SECRET` ou das credenciais SMTP. Em produção, configure-os no secret manager do provedor. Defina `CORS_ALLOWED_ORIGINS` com as origens exatas do cliente web, separadas por vírgula; curingas não são aceitos e o padrão vazio bloqueia CORS cross-origin. Sem SMTP/remetente/URL configurados, o endpoint de solicitação retorna HTTP 503 sem consultar se o e-mail existe.
+Nunca versione ou registre o valor de `JWT_SECRET` ou das credenciais SMTP. Em produção, configure-os no secret manager do provedor. Defina `CORS_ALLOWED_ORIGINS` com as origens exatas do cliente web, separadas por vírgula; curingas não são aceitos e o padrão vazio bloqueia CORS cross-origin. Sem SMTP/remetente/URL de confirmação configurados, o cadastro falha fechado com HTTP 503. O reenvio de confirmação responde sempre com mensagem genérica para não revelar se um endereço possui conta pendente.
 
 ## Endpoints principais
 
@@ -103,7 +106,7 @@ Todos os endpoints de negócio ficam sob `/api/v1`. Os contratos, exemplos e per
 
 | Área | Prefixo |
 |---|---|
-| Cadastro/autenticação/recuperação | `/auth` |
+| Cadastro/autenticação/verificação/recuperação | `/auth` |
 | Perfil/medidas/objetivos/conta | `/users/me` |
 | Exercícios/equipamentos/músculos | `/exercises`, `/equipment`, `/muscle-groups` |
 | Fichas e dias | `/workouts`, `/workout-days` |
@@ -120,7 +123,7 @@ Rotas protegidas exigem `Authorization: Bearer <accessToken>`.
 ./mvnw clean verify
 ```
 
-GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência, ownership e preservação de snapshots, e testes HTTP com MockMvc para autenticação, Problem Details, autorização, CORS, CRUD de catálogos, manutenção de fichas, edição de refeições/metas e fluxos de autenticação com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
+GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V16 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência, ownership e preservação de snapshots, e testes HTTP com MockMvc para autenticação, verificação de e-mail, Problem Details, autorização, CORS, CRUD de catálogos, manutenção de fichas, edição de refeições/metas e fluxos com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
 
 ## Fluxo de contribuição
 

@@ -14,12 +14,15 @@ A aplicação lê:
 | `JWT_ACCESS_TOKEN_TTL` | Duração do access token (padrão 15 min) |
 | `JWT_REFRESH_TOKEN_TTL` | Duração do refresh token (padrão 30 dias) |
 | `CORS_ALLOWED_ORIGINS` | Origens exatas separadas por vírgula; vazio bloqueia acesso CORS de browser |
-| `MAIL_HOST` | Servidor SMTP; obrigatório para recuperação de senha |
+| `MAIL_HOST` | Servidor SMTP; obrigatório para verificação de e-mail e recuperação de senha |
 | `MAIL_PORT` | Porta SMTP (padrão 587) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciais SMTP, quando exigidas pelo provedor |
 | `MAIL_SMTP_AUTH` | Habilita autenticação SMTP (padrão true) |
 | `MAIL_SMTP_STARTTLS` | Habilita STARTTLS (padrão true) |
-| `PASSWORD_RESET_MAIL_FROM` | Remetente verificado usado nas mensagens |
+| `EMAIL_VERIFICATION_MAIL_FROM` | Remetente verificado para ativação de conta |
+| `EMAIL_VERIFICATION_URL` | URL HTTPS da tela de confirmação no cliente |
+| `EMAIL_VERIFICATION_TOKEN_TTL` | Expiração do link de verificação (padrão 24 h; máximo 72 h) |
+| `PASSWORD_RESET_MAIL_FROM` | Remetente verificado usado nas mensagens de redefinição |
 | `PASSWORD_RESET_URL` | URL HTTPS da tela de redefinição no cliente |
 | `PASSWORD_RESET_TOKEN_TTL` | Expiração do token (padrão 30 min; máximo 2 h) |
 | `AUTH_LOGIN_RATE_WINDOW` | Janela de login (padrão 15 min) |
@@ -38,12 +41,12 @@ Gere `JWT_SECRET` localmente com `openssl rand -base64 32` ou com `[Convert]::To
 
 Configure `CORS_ALLOWED_ORIGINS` com os domínios completos, por exemplo `https://app.vigora.com.br,https://www.vigora.com.br`. Não use `*`; a lista é comparada com as origens exatas. CORS permite somente métodos da API e headers `Authorization`, `Content-Type` e `Accept`, expõe `Retry-After` e `Content-Disposition`, e não permite credenciais/cookies. O padrão vazio bloqueia CORS cross-origin; clientes nativos não são afetados.
 
-SMTP deve usar TLS/STARTTLS, credenciais de um remetente validado e timeouts finitos. Não coloque credenciais de e-mail no repositório. Em produção, use URL HTTPS do app e valide o domínio do remetente no provedor.
+SMTP deve usar TLS/STARTTLS, credenciais de um remetente validado e timeouts finitos. Não coloque credenciais de e-mail no repositório. Em produção, configure EMAIL_VERIFICATION_URL e PASSWORD_RESET_URL com HTTPS, valide o domínio do remetente no provedor e teste o recebimento dos links. Sem configuração válida de verificação, o cadastro falha fechado com HTTP 503.
 
 ## Banco
 
 - Alvo: MySQL 8.4.
-- Flyway executa V1–V15 em ordem numérica.
+- Flyway executa V1–V16 em ordem numérica.
 - `ddl-auto=validate`, `open-in-view=false` e timezone JDBC/Hibernate UTC.
 - O banco de produção deve aceitar conexões apenas do backend e de operadores autorizados.
 - Backups automatizados, retenção, criptografia e restauração de teste devem estar configurados no provedor.
@@ -53,7 +56,7 @@ SMTP deve usar TLS/STARTTLS, credenciais de um remetente validado e timeouts fin
 
 Workflow `Backend CI`: Maven `clean verify`, Java 21 e serviço MySQL 8.4.
 
-Workflow `Database migrations`: cria banco vazio MySQL 8.4, aplica V1–V15 e verifica schema, catálogo, recuperação de senha, unicidade, sessão ativa e ordem transacional de exclusão.
+Workflow `Database migrations`: cria banco vazio MySQL 8.4, aplica V1–V16 e verifica schema, catálogo, tokens de recuperação/verificação, unicidade, sessão ativa e ordem transacional de exclusão.
 
 Comandos:
 
@@ -63,7 +66,7 @@ Comandos:
 ## Segurança operacional antes de expor publicamente
 
 1. HTTPS obrigatório e `CORS_ALLOWED_ORIGINS` configurado com as origens oficiais exatas do cliente web.
-2. O backend aplica rate limiting compartilhado em MySQL para register/login/refresh e recuperação de senha; mantenha também limites no gateway/WAF para absorver flood antes da aplicação.
+2. O backend aplica rate limiting compartilhado em MySQL para register/login/refresh, verificação de e-mail e recuperação de senha; mantenha também limites no gateway/WAF para absorver flood antes da aplicação.
 3. Use `X-Forwarded-For` somente quando o proxy sobrescrever o cabeçalho e o backend não puder ser acessado diretamente. A opção `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR` permanece false por padrão.
 4. Guardar refresh token em armazenamento seguro no cliente Android; não usar local storage simples.
 5. Não registrar Authorization headers, senhas, refresh tokens, tokens de recuperação, payloads alimentares ou medidas de saúde.
@@ -80,8 +83,7 @@ O projeto ainda não configura armazenamento de mídia/objetos/CDN, processament
 ## Checklist de release
 
 - [ ] Configurar CORS, TLS, rate limit, monitoramento, backups e alertas no host real.
-- [ ] Configurar e testar o provedor SMTP e o deep link/URL HTTPS de recuperação de senha.
-- [ ] Implementar e validar verificação de e-mail antes de abrir cadastro público.
+- [ ] Configurar e testar o provedor SMTP, a URL HTTPS de verificação de e-mail e a URL HTTPS de recuperação de senha.
 - [ ] Executar testes de integração HTTP dos controladores e isolamento entre usuários (catálogos, fichas, refeições e metas).
 - [ ] Validar exclusão/exportação com política de retenção aprovada.
 - [ ] Executar smoke test de cadastro, login, refresh, recuperação, criação/edição/reordenação de ficha, sessão, criação/edição de refeição, metas e exclusão num ambiente de staging.

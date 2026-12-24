@@ -3,6 +3,7 @@ package com.fitness.fitness_api.identity.service;
 import com.fitness.fitness_api.identity.domain.Papel;
 import com.fitness.fitness_api.identity.domain.Permissao;
 import com.fitness.fitness_api.identity.domain.Usuario;
+import com.fitness.fitness_api.identity.domain.UsuarioStatus;
 import com.fitness.fitness_api.identity.dto.LoginRequest;
 import com.fitness.fitness_api.identity.dto.RegisterRequest;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.EmailAlreadyRegisteredException;
@@ -19,6 +20,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -42,6 +44,7 @@ class AuthServiceTest {
     @Mock private AuthenticationManager authenticationManager;
     @Mock private JwtTokenService jwtTokenService;
     @Mock private RefreshTokenService refreshTokenService;
+    @Mock private EmailVerificationService emailVerificationService;
 
     @InjectMocks private AuthService authService;
 
@@ -69,19 +72,19 @@ class AuthServiceTest {
         });
         when(usuarioRepository.findByEmailIgnoreCase("eduardo@example.com"))
             .thenAnswer(invocation -> Optional.ofNullable(persisted.get()));
-        when(refreshTokenService.issue(any(Usuario.class))).thenReturn("opaque-refresh-token");
-        when(jwtTokenService.generateAccessToken(any(Usuario.class))).thenReturn("signed-access-token");
-        when(jwtTokenService.accessTokenExpiresInSeconds()).thenReturn(900L);
 
         var response = authService.register(request);
 
         assertEquals("eduardo@example.com", persisted.get().getEmail());
         assertEquals("$2a$12$encoded", persisted.get().getSenhaHash());
         assertEquals("USER", persisted.get().getPapeis().iterator().next().getCodigo());
-        assertEquals("signed-access-token", response.accessToken());
-        assertEquals("opaque-refresh-token", response.refreshToken());
-        assertEquals(Set.of("USER_READ_SELF"), response.usuario().permissoes());
-        assertTrue(response.usuario().papeis().contains("USER"));
+        assertEquals(UsuarioStatus.PENDENTE, persisted.get().getStatus());
+        assertEquals(null, persisted.get().getEmailVerificadoEm());
+        assertTrue(response.emailVerificationRequired());
+        assertTrue(response.message().contains("Confirme"));
+        verify(emailVerificationService).sendForNewRegistration(persisted.get());
+        verify(refreshTokenService, never()).issue(any(Usuario.class));
+        verify(jwtTokenService, never()).generateAccessToken(any(Usuario.class));
         verify(usuarioRepository).saveAndFlush(any(Usuario.class));
     }
 
@@ -105,6 +108,8 @@ class AuthServiceTest {
         usuario.setId(UUID.randomUUID());
         usuario.setNomeCompleto("Eduardo Lucas");
         usuario.setEmail("eduardo@example.com");
+        usuario.setStatus(UsuarioStatus.ATIVO);
+        usuario.setEmailVerificadoEm(LocalDateTime.now());
 
         Papel userRole = new Papel();
         userRole.setCodigo("USER");

@@ -6,7 +6,7 @@ A suíte é organizada em três níveis complementares:
 
 1. **Unitários:** testam regras de serviço e cálculos sem depender de MySQL. Exemplos: limites de repetições, unicidade da ordem das prescrições, intervalos de metas, sobreposição de vigência, validação de propriedade e cálculos nutricionais.
 2. **Integração com MySQL:** usam Spring Boot e MySQL 8.4 real para validar SQL, transações, índices únicos, FKs, locks, migrations, ownership e preservação do histórico. Esses testes não devem ser substituídos por H2, pois o backend depende de UUID binário, UUID_TO_BIN, JSON e semântica MySQL.
-3. **HTTP/E2E de aplicação:** usam MockMvc através da cadeia real do Spring MVC/Security, com cadastro de usuários, JWT assinado, permissões e chamadas encadeadas dos endpoints. Cobrem 401/403, CORS, validação, ownership entre dois usuários, cadastro/login/refresh/replay, CRUD privado, manutenção de fichas, edição de refeições e metas.
+3. **HTTP/E2E de aplicação:** usam MockMvc através da cadeia real do Spring MVC/Security, com cadastro de usuários, JWT assinado, permissões e chamadas encadeadas dos endpoints. Cobrem 401/403, CORS, validação, ownership entre dois usuários, cadastro/verificação de e-mail/login/refresh/replay, reenvio e replay de token de verificação, rate limiting, CRUD privado, manutenção de fichas, edição de refeições e metas.
 
 ## Executar localmente
 
@@ -33,7 +33,8 @@ O workflow **Database migrations** cria um banco vazio, aplica todas as migratio
 - permissões e papéis;
 - constraints de unicidade;
 - exclusividade de sessão ativa;
-- presença das estruturas necessárias para recuperação de senha e rate limiting;
+- presença das estruturas necessárias para recuperação de senha, verificação de e-mail e rate limiting;
+- tabela de tokens de verificação, índice único do hash e execução da migration V16;
 - ordem de exclusão compatível com as FKs.
 
 Uma execução verde comprova o código e o schema testados no commit, mas não substitui smoke tests com os clientes Android/Web em staging nem valida configuração externa de SMTP, CORS, TLS, backups, alertas ou restauração.
@@ -44,5 +45,8 @@ Uma execução verde comprova o código e o schema testados no commit, mas não 
 - Inclua integração MySQL para qualquer consulta SQL/alteração transacional e para condições de concorrência/ownership.
 - Inclua pelo menos um teste HTTP autenticado e um teste negativo (usuário sem permissão ou proprietário incorreto) para cada novo grupo de endpoints.
 - Para dados históricos, confirme tanto o estado atual quanto os snapshots antigos após editar/excluir logicamente a origem.
+- Para autenticação, prove o bloqueio de login/refresh antes da confirmação, consumo único, expiração, reenvio que invalida o link anterior e ausência de tokens brutos no banco.
+- Para operações concorrentes, execute em transações separadas a disputa por sessão ativa e por períodos de metas; somente uma operação incompatível pode confirmar.
+- Para exportação/exclusão de conta, valide dados dependentes em múltiplos módulos, a manutenção do registro operacional de exclusão e a ausência de hashes/senhas/tokens no export.
 - Não use mocks para tentar provar constraints, locks, isolamento entre usuários ou semântica de MySQL.
 - Não deixe dados de teste ou credenciais reais versionados; as fixtures devem ser sintéticas.

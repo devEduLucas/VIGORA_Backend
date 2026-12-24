@@ -90,4 +90,31 @@ class AuthRateLimitServiceIntegrationTest {
         assertThrows(RateLimitExceededException.class,
             () -> rateLimitService.checkPasswordResetCompletionAllowed(completionIp));
     }
+
+    @Test
+    void limitsEmailVerificationRequestsByIpAndAccountIpAndLimitsTokenConfirmationAttempts() {
+        String accountEmail = "verify-limit-" + UUID.randomUUID() + "@vigora.invalid";
+        String accountIp = "email-verify-account-" + UUID.randomUUID();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            assertDoesNotThrow(() -> rateLimitService.checkEmailVerificationRequestAllowed(accountEmail, accountIp));
+        }
+        assertThrows(RateLimitExceededException.class,
+            () -> rateLimitService.checkEmailVerificationRequestAllowed(accountEmail, accountIp));
+
+        String sharedIp = "email-verify-shared-" + UUID.randomUUID();
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String distinctEmail = "distinct-" + attempt + "-" + UUID.randomUUID() + "@vigora.invalid";
+            assertDoesNotThrow(() -> rateLimitService.checkEmailVerificationRequestAllowed(distinctEmail, sharedIp));
+        }
+        assertThrows(RateLimitExceededException.class,
+            () -> rateLimitService.checkEmailVerificationRequestAllowed(
+                "another-" + UUID.randomUUID() + "@vigora.invalid", sharedIp));
+
+        String confirmationIp = "email-verify-confirm-" + UUID.randomUUID();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertDoesNotThrow(() -> rateLimitService.checkEmailVerificationCompletionAllowed(confirmationIp));
+        }
+        assertThrows(RateLimitExceededException.class,
+            () -> rateLimitService.checkEmailVerificationCompletionAllowed(confirmationIp));
+    }
 }

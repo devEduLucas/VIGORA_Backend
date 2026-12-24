@@ -1,3 +1,13 @@
+management:
+  health:
+    mail:
+      enabled: false
+
+spring:
+  mail:
+    host: smtp.vigora.test
+    port: 2525
+
 security:
   jwt:
     # Test-only key. Production must provide its own JWT_SECRET environment variable.
@@ -9,3 +19,9 @@ security:
   cors:
     allowed-origins:
       - https://web.vigora.test
+
+  email-verification:
+    token-ttl: PT24H
+    mail-from: no-reply@vigora.test
+    verification-url: https://web.vigora.test/verify-email
+    smtp-host: smtp.vigora.test

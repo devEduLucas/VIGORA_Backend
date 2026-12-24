@@ -11,15 +11,15 @@ public final class UsuarioPrincipal implements UserDetails {
     private final UUID id;
     private final String email;
     private final String senhaHash;
-    private final boolean ativo;
+    private final boolean autenticavel;
     private final Collection<? extends GrantedAuthority> authorities;
 
-    public UsuarioPrincipal(UUID id, String email, String senhaHash, boolean ativo,
+    public UsuarioPrincipal(UUID id, String email, String senhaHash, boolean autenticavel,
                             Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.email = email;
         this.senhaHash = senhaHash;
-        this.ativo = ativo;
+        this.autenticavel = autenticavel;
         this.authorities = authorities;
     }
 
@@ -44,11 +44,11 @@ public final class UsuarioPrincipal implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return ativo;
+        return autenticavel;
     }
 
     @Override
     public boolean isAccountNonLocked() {
-        return ativo;
+        return autenticavel;
     }
 }

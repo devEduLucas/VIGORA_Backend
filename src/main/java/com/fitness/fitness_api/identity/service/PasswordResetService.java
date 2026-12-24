@@ -62,7 +62,7 @@ public class PasswordResetService {
         }
 
         Optional<Usuario> candidate = usuarioRepository.findByEmailIgnoreCase(normalizeEmail(email))
-            .filter(Usuario::estaAtivo);
+            .filter(Usuario::estaAutenticavel);
         if (candidate.isEmpty()) {
             return;
         }
@@ -103,7 +103,8 @@ public class PasswordResetService {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (token.usedAt() != null
                 || !token.expiresAt().isAfter(now)
-                || !UsuarioStatus.ATIVO.name().equals(token.userStatus())) {
+                || !UsuarioStatus.ATIVO.name().equals(token.userStatus())
+                || token.emailVerifiedAt() == null) {
             throw invalidToken();
         }
 

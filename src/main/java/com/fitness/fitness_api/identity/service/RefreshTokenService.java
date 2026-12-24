@@ -2,7 +2,6 @@ package com.fitness.fitness_api.identity.service;
 
 import com.fitness.fitness_api.identity.domain.RefreshToken;
 import com.fitness.fitness_api.identity.domain.Usuario;
-import com.fitness.fitness_api.identity.domain.UsuarioStatus;
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidRefreshTokenException;
 import com.fitness.fitness_api.identity.repository.RefreshTokenRepository;
 import com.fitness.fitness_api.identity.security.JwtProperties;
@@ -31,6 +30,10 @@ public class RefreshTokenService {
 
     @Transactional
     public String issue(Usuario usuario) {
+        if (!usuario.estaAutenticavel()) {
+            throw new InvalidRefreshTokenException();
+        }
+
         String rawToken = generateOpaqueToken();
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
@@ -57,7 +60,7 @@ public class RefreshTokenService {
         }
 
         if (!current.getExpiraEm().isAfter(now)
-                || current.getUsuario().getStatus() != UsuarioStatus.ATIVO) {
+                || !current.getUsuario().estaAutenticavel()) {
             revokeFamily(current.getFamiliaId(), now);
             throw new InvalidRefreshTokenException();
         }

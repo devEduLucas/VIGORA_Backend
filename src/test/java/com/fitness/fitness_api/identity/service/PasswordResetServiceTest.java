@@ -58,6 +58,7 @@ class PasswordResetServiceTest {
         user.setId(userId);
         user.setEmail("person@example.com");
         user.setStatus(UsuarioStatus.ATIVO);
+        user.setEmailVerificadoEm(LocalDateTime.now(ZoneOffset.UTC));
         when(emailSender.isAvailable()).thenReturn(true);
         when(usuarioRepository.findByEmailIgnoreCase("person@example.com")).thenReturn(Optional.of(user));
 
@@ -90,12 +91,29 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void doesNotSendPasswordResetForAnActiveAccountWithoutVerifiedEmail() {
+        Usuario user = new Usuario();
+        user.setId(UUID.randomUUID());
+        user.setEmail("unverified@example.com");
+        user.setStatus(UsuarioStatus.ATIVO);
+        user.setEmailVerificadoEm(null);
+        when(emailSender.isAvailable()).thenReturn(true);
+        when(usuarioRepository.findByEmailIgnoreCase("unverified@example.com")).thenReturn(Optional.of(user));
+
+        assertDoesNotThrow(() -> service.requestPasswordReset("unverified@example.com"));
+
+        verify(emailSender, never()).sendResetLink(anyString(), anyString());
+        verify(resetRepository, never()).issueForUser(any(), anyString(), any());
+    }
+
+    @Test
     void doesNotPersistAResetTokenWhenMailDeliveryFails() {
         UUID userId = UUID.randomUUID();
         Usuario user = new Usuario();
         user.setId(userId);
         user.setEmail("person@example.com");
         user.setStatus(UsuarioStatus.ATIVO);
+        user.setEmailVerificadoEm(LocalDateTime.now(ZoneOffset.UTC));
         when(emailSender.isAvailable()).thenReturn(true);
         when(usuarioRepository.findByEmailIgnoreCase("person@example.com")).thenReturn(Optional.of(user));
         doThrow(new MailSendException("provider unavailable"))
@@ -113,7 +131,7 @@ class PasswordResetServiceTest {
         when(resetRepository.findByHashForUpdate(sha256(rawToken))).thenReturn(Optional.of(
             new PasswordResetToken(
                 UUID.randomUUID(), userId, LocalDateTime.now(ZoneOffset.UTC).plusMinutes(10),
-                null, UsuarioStatus.ATIVO.name()
+                null, UsuarioStatus.ATIVO.name(), LocalDateTime.now(ZoneOffset.UTC)
             )
         ));
         when(passwordEncoder.encode("NovaSenhaSegura123!")).thenReturn("$2a$12$new-hash");
@@ -130,13 +148,32 @@ class PasswordResetServiceTest {
         when(resetRepository.findByHashForUpdate(sha256(rawToken))).thenReturn(Optional.of(
             new PasswordResetToken(
                 UUID.randomUUID(), UUID.randomUUID(), LocalDateTime.now(ZoneOffset.UTC).minusSeconds(1),
-                null, UsuarioStatus.ATIVO.name()
+                null, UsuarioStatus.ATIVO.name(), LocalDateTime.now(ZoneOffset.UTC)
             )
         ));
 
         ApiException exception = assertThrows(ApiException.class, () ->
             service.resetPassword(new ResetPasswordRequest(rawToken, "NovaSenhaSegura123!"))
         );
+
+        assertEquals("INVALID_PASSWORD_RESET_TOKEN", exception.getCode());
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(resetRepository, never()).updatePasswordAndRevokeSessions(any(), anyString());
+    }
+
+    @Test
+    void rejectsPasswordResetTokenForAnAccountWithoutVerifiedEmail() {
+        String rawToken = "D".repeat(43);
+        UUID userId = UUID.randomUUID();
+        when(resetRepository.findByHashForUpdate(sha256(rawToken))).thenReturn(Optional.of(
+            new PasswordResetToken(
+                UUID.randomUUID(), userId, LocalDateTime.now(ZoneOffset.UTC).plusMinutes(10),
+                null, UsuarioStatus.ATIVO.name(), null
+            )
+        ));
+
+        ApiException exception = assertThrows(ApiException.class,
+            () -> service.resetPassword(new ResetPasswordRequest(rawToken, "NovaSenhaSegura123!")));
 
         assertEquals("INVALID_PASSWORD_RESET_TOKEN", exception.getCode());
         verify(passwordEncoder, never()).encode(anyString());
