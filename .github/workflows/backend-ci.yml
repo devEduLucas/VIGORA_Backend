@@ -50,3 +50,9 @@ jobs:
 
       - name: Verify build and tests
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
+
+      - name: Validate Docker Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Build backend Docker image
+        run: docker build --tag vigora-backend:ci .
