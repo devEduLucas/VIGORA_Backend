@@ -123,6 +123,36 @@ class AuthenticationFlowHttpIntegrationTest {
             .get("refreshToken").asString();
         assertNotEquals(originalRefreshToken, rotatedRefreshToken);
 
+        String refreshedAccessToken = jsonMapper
+            .readTree(refresh.getResponse().getContentAsString())
+            .get("accessToken").asString();
+
+        // Verify the access token issued by refresh carries the current USER
+        // authorities and can read every dashboard endpoint used by the mobile app.
+        mockMvc.perform(get("/api/v1/users/me/profile")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshedAccessToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.userId").isNotEmpty());
+
+        mockMvc.perform(get("/api/v1/workouts")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshedAccessToken)
+                .param("page", "0")
+                .param("size", "5"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray());
+
+        mockMvc.perform(get("/api/v1/training-sessions")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshedAccessToken)
+                .param("page", "0")
+                .param("size", "5"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray());
+
+        mockMvc.perform(get("/api/v1/nutrition/summary/daily")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshedAccessToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.date").isNotEmpty());
+
         mockMvc.perform(post("/api/v1/auth/refresh")
                 .with(request -> {
                     request.setRemoteAddr(clientIp);
