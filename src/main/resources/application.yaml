@@ -76,3 +76,5 @@ nutrition:
       model: ${GEMINI_MODEL:gemini-3.8-flash}
     usda:
       api-key: ${USDA_FDC_API_KEY:}
+    rate-limit:
+      max-analyses-per-user-per-hour: ${NUTRITION_AI_MAX_ANALYSES_PER_USER_PER_HOUR:20}
