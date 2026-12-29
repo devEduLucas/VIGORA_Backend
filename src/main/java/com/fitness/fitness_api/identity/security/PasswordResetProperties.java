@@ -27,8 +27,11 @@ public record PasswordResetProperties(
 
         try {
             URI uri = URI.create(resetUrl);
+            String scheme = uri.getScheme();
             return uri.getHost() != null
-                && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()));
+                && ("https".equalsIgnoreCase(scheme)
+                    || "http".equalsIgnoreCase(scheme)
+                    || "vigora".equalsIgnoreCase(scheme));
         } catch (IllegalArgumentException exception) {
             return false;
         }

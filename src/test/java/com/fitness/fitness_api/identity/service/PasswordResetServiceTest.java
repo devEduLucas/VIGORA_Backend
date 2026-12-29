@@ -52,6 +52,16 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void acceptsVigoraMobileDeepLinkAsPasswordResetTarget() {
+        PasswordResetProperties mobileProperties = new PasswordResetProperties(
+            Duration.ofMinutes(30), "no-reply@vigora.example",
+            "vigora://reset-password", "smtp.vigora.example"
+        );
+
+        assertTrue(mobileProperties.hasDeliveryConfiguration());
+    }
+
+    @Test
     void requestNormalizesEmailAndPersistsOnlyTheHashAfterEmailWasAccepted() throws Exception {
         UUID userId = UUID.randomUUID();
         Usuario user = new Usuario();

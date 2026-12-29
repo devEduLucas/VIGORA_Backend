@@ -29,6 +29,19 @@ class AuthenticationFlowHttpIntegrationTest {
 
 
     @Test
+    void emailVerificationConfirmationEndpointIsPublicAndRejectsInvalidTokens() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/email/verification/confirm")
+                .with(request -> {
+                    request.setRemoteAddr("198.51.100.93");
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of("token", "A".repeat(43)))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_EMAIL_VERIFICATION_TOKEN"));
+    }
+
+    @Test
     void registerRejectsPasswordsShorterThanEightCharacters() throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                 .with(request -> {

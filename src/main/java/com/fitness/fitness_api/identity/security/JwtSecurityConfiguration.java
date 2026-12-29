@@ -20,6 +20,7 @@ import java.util.Base64;
     JwtProperties.class,
     AuthRateLimitProperties.class,
     PasswordResetProperties.class,
+    EmailVerificationProperties.class,
     CorsProperties.class
 })
 public class JwtSecurityConfiguration {
