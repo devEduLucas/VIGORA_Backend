@@ -101,7 +101,7 @@ class AuthenticationFlowHttpIntegrationTest {
                 .param("page", "0")
                 .param("size", "1"))
             .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+            .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
 
         mockMvc.perform(post("/api/v1/users/me/consents")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + registeredAccessToken)
