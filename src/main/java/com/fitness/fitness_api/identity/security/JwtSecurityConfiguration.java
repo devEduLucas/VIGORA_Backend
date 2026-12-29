@@ -21,7 +21,8 @@ import java.util.Base64;
     AuthRateLimitProperties.class,
     PasswordResetProperties.class,
     EmailVerificationProperties.class,
-    CorsProperties.class
+    CorsProperties.class,
+    GoogleAuthProperties.class
 })
 public class JwtSecurityConfiguration {
 
@@ -48,6 +49,15 @@ public class JwtSecurityConfiguration {
     @Bean
     JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
+    }
+
+    @Bean("googleIdTokenDecoder")
+    JwtDecoder googleIdTokenDecoder() {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
+            .withJwkSetUri("https://www.googleapis.com/oauth2/v3/certs")
+            .build();
+        decoder.setJwtValidator(JwtValidators.createDefault());
+        return decoder;
     }
 
     @Bean
