@@ -223,9 +223,10 @@ public class NutritionAiService {
     }
 
     private String searchTerm(String foodName) {
-        return tokens(foodName).stream()
-            .max(Comparator.comparingInt(String::length))
-            .orElse(foodName);
+        // Search by the first ingredient token; ranking below checks the full
+        // normalized name. This avoids searching only a preparation adjective
+        // such as "mexido" instead of the food "ovo".
+        return tokens(foodName).stream().findFirst().orElse(foodName);
     }
 
     private int matchScore(String candidateName, String brand, String query) {
@@ -255,7 +256,21 @@ public class NutritionAiService {
     private List<String> tokens(String value) {
         return Arrays.stream(normalize(value).split("\\s+"))
             .filter(token -> token.length() > 1 && !IGNORED_TOKENS.contains(token))
+            .map(this::singularizePortugueseToken)
             .toList();
+    }
+
+    private String singularizePortugueseToken(String token) {
+        if (token.length() > 5 && token.endsWith("ões")) {
+            return token.substring(0, token.length() - 3) + "ão";
+        }
+        if (token.length() > 5 && token.endsWith("ães")) {
+            return token.substring(0, token.length() - 3) + "ão";
+        }
+        if (token.length() > 4 && token.endsWith("s") && !token.endsWith("us")) {
+            return token.substring(0, token.length() - 1);
+        }
+        return token;
     }
 
     private String normalize(String value) {
