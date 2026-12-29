@@ -8,8 +8,6 @@ import com.fitness.fitness_api.identity.repository.PasswordResetRepository.Passw
 import com.fitness.fitness_api.identity.repository.UsuarioRepository;
 import com.fitness.fitness_api.identity.security.PasswordResetProperties;
 import com.fitness.fitness_api.shared.api.ApiException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,7 +26,6 @@ import java.util.Optional;
 @Service
 public class PasswordResetService {
 
-    private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final PasswordResetRepository resetRepository;
@@ -70,13 +67,15 @@ public class PasswordResetService {
         Usuario usuario = candidate.orElseThrow();
         String rawToken = generateToken();
 
-        // The token is only persisted after the provider accepts the message. Failed delivery
-        // leaves any previously issued link untouched and never logs the raw token or address.
+        // Persist the token only after the provider accepts the message. A failed delivery
+        // must be visible to the client and must not invalidate a previously issued link.
         try {
             emailSender.sendResetLink(usuario.getEmail(), rawToken);
         } catch (MailException exception) {
-            log.warn("Password reset e-mail delivery failed; no new reset token was persisted.");
-            return;
+            throw ApiException.serviceUnavailable(
+                "PASSWORD_RESET_UNAVAILABLE",
+                "Não foi possível enviar o e-mail de recuperação. Tente novamente mais tarde."
+            );
         }
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
