@@ -18,6 +18,7 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -50,6 +51,9 @@ public class Usuario {
 
     @Column(name = "fuso_horario", nullable = false, length = 64)
     private String fusoHorario = "America/Sao_Paulo";
+
+    @Column(name = "email_verificado_em")
+    private LocalDateTime emailVerificadoEm;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
