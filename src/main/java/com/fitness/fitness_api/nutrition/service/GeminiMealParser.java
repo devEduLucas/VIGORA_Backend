@@ -24,7 +24,7 @@ public class GeminiMealParser {
         Use nomes de alimentos em português do Brasil sempre que possível.
         Se a quantidade estiver explícita em gramas ou mililitros, converta apenas a unidade, preservando a quantidade.
         Para unidades domésticas claramente informadas (por exemplo, 2 ovos ou 1 pão francês), estime gramas com cautela e marque quantityEstimated=true.
-        Se o texto não informar uma quantidade utilizável, retorne quantityGrams=null, quantityEstimated=false e explique em quantityDescription que a quantidade precisa ser informada.
+        Se o texto não informar uma quantidade utilizável, omita quantityGrams, use quantityEstimated=false e explique em quantityDescription que a quantidade precisa ser informada.
         Não confunda peso cru, cozido, frito, grelhado ou assado. Registre a preparação informada.
         Se houver ambiguidade que mude materialmente o alimento ou a porção, inclua uma pergunta curta em clarificationQuestions.
         Limite a resposta a no máximo 30 itens.
