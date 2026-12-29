@@ -95,6 +95,7 @@ class GoogleAuthServiceTest {
         when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocation -> {
             Usuario saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());
+            captureSavedUser.set(saved);
             return saved;
         });
         when(usuarioRepository.findByEmailIgnoreCase(identity.email())).thenAnswer(invocation ->
