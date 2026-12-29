@@ -19,6 +19,23 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - A role padrão no cadastro é USER. Códigos de permissão são carregados nas claims do JWT.
 - Respostas de domínio e validação usam Problem Details; erros inesperados não expõem SQL ou stack trace.
 
+## Confirmação de e-mail
+
+- O cadastro mobile solicita um link de confirmação após registrar os consentimentos legais.
+- `POST /api/v1/auth/email/verification/request` envia novamente o link sem revelar se o e-mail pertence a uma conta.
+- `POST /api/v1/auth/email/verification/confirm` consome o token temporário, de uso único, e grava `usuarios.email_verificado_em`.
+- Contas criadas por senha recebem um access token restrito até a confirmação: somente o registro do consentimento legal pode ser feito com esse token. As demais rotas autenticadas exigem a claim `email_verified=true`.
+- O login por e-mail/senha responde HTTP 403 com `EMAIL_NOT_VERIFIED` enquanto o endereço não estiver confirmado. Após a confirmação, o app rotaciona o refresh token para receber um access token com a claim atualizada.
+- O link nativo usa `vigora://verify-email?token=...`. Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `EMAIL_VERIFICATION_MAIL_FROM` (ou `PASSWORD_RESET_MAIL_FROM`) e `EMAIL_VERIFICATION_URL`.
+
+## Autenticação com Google
+
+- `POST /api/v1/auth/google/login` valida o ID Token do Google e autentica uma conta VIGORA existente com o mesmo e-mail verificado.
+- `POST /api/v1/auth/google/register` cria uma conta com e-mail já verificado e grava o aceite dos Termos de Uso/Política de Privacidade na mesma transação.
+- O backend valida assinatura e validade temporal pelo JWKS oficial do Google, além de emissor, audiência, `azp`, `sub` e `email_verified=true`. O ID Token nunca é aceito apenas com base no e-mail enviado pelo cliente.
+- Configure `GOOGLE_OAUTH_CLIENT_IDS` com os OAuth Client IDs separados por vírgula: Web e Android (e iOS, quando habilitado). A audiência deve corresponder ao Web Client ID usado para obter o ID Token; o Android Client ID também é aceito como `azp`.
+- O mobile envia o ID Token ao backend e armazena a sessão VIGORA (access token + refresh token). O app nunca recebe nem armazena um Client Secret do Google.
+
 ## Recuperação de senha
 
 - `POST /api/v1/auth/password/forgot` sempre responde HTTP 202 com uma mensagem genérica para não revelar se um e-mail existe.
@@ -42,7 +59,7 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 | POST | `/api/v1/auth/refresh` | Público (refresh token) |
 | POST | `/api/v1/auth/logout` | Público (revoga refresh token) |
 | POST | `/api/v1/auth/password/forgot` | Público (rate limited) |
-| POST | `/api/v1/auth/password/reset` | Público (token de uso único, rate limited) |\n| POST | `/api/v1/auth/email/verification/request` | Público (rate limited, resposta genérica) |\n| POST | `/api/v1/auth/email/verification/confirm` | Público (token de uso único, rate limited) |
+| POST | `/api/v1/auth/password/reset` | Público (token de uso único, rate limited) |\n| POST | `/api/v1/auth/email/verification/request` | Público (rate limited, resposta genérica) |\n| POST | `/api/v1/auth/email/verification/confirm` | Público (token de uso único, rate limited) |\n| POST | `/api/v1/auth/google/login` | Público (ID Token Google validado, rate limited) |\n| POST | `/api/v1/auth/google/register` | Público (ID Token + aceite legal, rate limited) |
 | GET | `/api/v1/users/me` | `USER_READ_SELF` |
 | GET | `/api/v1/users/me/profile` | `PROFILE_READ_SELF` |
 | PUT | `/api/v1/users/me/profile` | `PROFILE_UPDATE_SELF` |
@@ -66,4 +83,4 @@ A exclusão exige a senha atual e remove sessão/ficha/variação/exercício par
 
 ## Limites antes da produção
 
-MFA e login social ainda não fazem parte do backend. A confirmação de e-mail está implementada e grava a data de validação, mas não é obrigatória para acessar a API nesta entrega. A configuração SMTP é necessária para habilitar recuperação de senha e confirmação de e-mail em produção. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Access tokens já emitidos permanecem válidos até sua expiração curta; após recuperação, refresh tokens são revogados e o cliente deve autenticar novamente.
+MFA ainda não faz parte do backend. A configuração SMTP é necessária para habilitar recuperação de senha e confirmação de e-mail em produção. A autenticação Google requer os OAuth Client IDs corretos no Google Cloud Console e em `GOOGLE_OAUTH_CLIENT_IDS` no ambiente do backend. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Access tokens já emitidos permanecem válidos até sua expiração curta; após recuperação, refresh tokens são revogados e o cliente deve autenticar novamente.
