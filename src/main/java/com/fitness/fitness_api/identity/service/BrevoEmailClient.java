@@ -18,10 +18,12 @@ public class BrevoEmailClient {
     private final RestClient restClient;
     private final BrevoEmailProperties properties;
 
-    public BrevoEmailClient(
-            RestClient.Builder restClientBuilder,
-            BrevoEmailProperties properties) {
-        this.restClient = restClientBuilder.build();
+    public BrevoEmailClient(BrevoEmailProperties properties) {
+        this(RestClient.create(), properties);
+    }
+
+    BrevoEmailClient(RestClient restClient, BrevoEmailProperties properties) {
+        this.restClient = restClient;
         this.properties = properties;
     }
 

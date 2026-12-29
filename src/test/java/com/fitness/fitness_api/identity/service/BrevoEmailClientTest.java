@@ -22,7 +22,7 @@ class BrevoEmailClientTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         BrevoEmailClient client = new BrevoEmailClient(
-            builder,
+            builder.build(),
             new BrevoEmailProperties(API_KEY, "VIGORA")
         );
 
@@ -62,7 +62,7 @@ class BrevoEmailClientTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         BrevoEmailClient client = new BrevoEmailClient(
-            builder,
+            builder.build(),
             new BrevoEmailProperties(API_KEY, "VIGORA")
         );
 
