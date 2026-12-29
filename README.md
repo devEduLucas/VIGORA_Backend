@@ -1,152 +1,290 @@
-# VIGORA — Backend
+# VIGORA Backend
 
-API REST do VIGORA, aplicativo de treinamento físico e acompanhamento nutricional. Backend em monólito modular Java/Spring, com MySQL e migrations Flyway.
+<div align="center">
+  <img src="https://raw.githubusercontent.com/devEduLucas/VIGORA_Mobile/main/assets/icon.png" alt="VIGORA" width="104" />
+  <h3>A base que conecta treino, nutrição e evolução.</h3>
+  <p>API REST e regras de negócio da plataforma VIGORA, desenvolvidas em Java e Spring Boot.</p>
+  <p>
+    <a href="https://github.com/devEduLucas/VIGORA_Backend/actions/workflows/backend-ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/devEduLucas/VIGORA_Backend/backend-ci.yml?branch=main&label=Backend%20CI&logo=githubactions" alt="Backend CI"></a>
+    <img src="https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk" alt="Java 21">
+    <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=springboot" alt="Spring Boot 4.2.1">
+    <img src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql" alt="MySQL 8.4">
+    <img src="https://img.shields.io/badge/Flyway-Database%20Migrations-CC0200?logo=flyway" alt="Flyway">
+    <img src="https://img.shields.io/badge/Build-Maven-C71A36?logo=apachemaven" alt="Maven">
+  </p>
+</div>
 
-> **Escopo implementado:** identidade e ciclo de vida da conta; catálogo oficial e particular; manutenção de fichas e prescrições; sessões offline idempotentes com snapshots; catálogo TACO, refeições e metas nutricionais. A prontidão para produção ainda depende de verificação de e-mail, configuração SMTP/CORS/TLS, validação com clientes e configuração operacional no provedor.
+---
 
-## Stack
+## Sobre o projeto
 
-| Tecnologia | Versão / finalidade |
+O **VIGORA Backend** é responsável por autenticação, autorização, persistência e regras de negócio utilizadas pelo aplicativo VIGORA. A API centraliza os domínios de identidade, treinamento e nutrição em um **monólito modular**, preparado para evoluir sem fragmentar prematuramente o sistema em microsserviços.
+
+O backend mantém os dados nutricionais e os históricos como fonte de verdade. Integrações externas, incluindo IA, auxiliam a experiência do usuário, mas não substituem as regras e validações do domínio.
+
+## Arquitetura
+
+```mermaid
+flowchart TD
+    APP["VIGORA Mobile<br/>React Native + Expo"] --> API["REST API<br/>Spring Boot · /api/v1"]
+
+    API --> ID["Identity<br/>Conta · JWT · Perfil"]
+    API --> TR["Training<br/>Exercícios · Fichas · Sessões"]
+    API --> NU["Nutrition<br/>Alimentos · Refeições · Metas"]
+
+    ID --> DB[("MySQL 8.4")]
+    TR --> DB
+    NU --> DB
+
+    NU --> AI["Nutrition AI"]
+    AI --> GEM["Google Gemini<br/>Interpretação da descrição"]
+    AI --> TACO["Catálogo TACO"]
+    AI --> USDA["USDA FoodData Central"]
+```
+
+## Módulos e funcionalidades
+
+### Identity
+
+- Cadastro, login e autenticação com JWT.
+- Access tokens de curta duração e refresh tokens com rotação.
+- Recuperação de senha por token de uso único e integração SMTP.
+- Autorização por permissões e isolamento dos dados por proprietário.
+- Perfil, medidas corporais, objetivos, restrições e consentimentos.
+- Exportação e exclusão da conta.
+- Rate limiting compartilhado para proteger operações de autenticação.
+
+### Training
+
+- Catálogo oficial de exercícios, variações, equipamentos e grupos musculares.
+- Exercícios e variações particulares por usuário, com soft delete.
+- Criação e manutenção de fichas, dias, ordenação e prescrições por série.
+- Sessões de treino, histórico e snapshots para preservar os dados registrados.
+- Sincronização idempotente de sessões, preparada para o uso mobile.
+
+### Nutrition
+
+- Catálogo nutricional TACO e alimentos particulares.
+- Nutrientes, porções e conversões explícitas de quantidade.
+- Registro e edição de refeições com snapshots nutricionais.
+- Metas nutricionais com períodos de vigência.
+- Resumo nutricional diário e cálculo dos totais a partir das fontes cadastradas.
+
+### Nutrition AI
+
+A API oferece um fluxo assistido para registrar refeições a partir de linguagem natural:
+
+1. O aplicativo envia uma descrição para `POST /api/v1/nutrition/ai/analyze`.
+2. O Gemini identifica alimentos, preparações e quantidades descritas.
+3. O backend procura correspondências primeiro no catálogo local TACO.
+4. Quando não encontra correspondência local, pode consultar o USDA FoodData Central.
+5. A API retorna opções, origem dos dados, nutrientes disponíveis e quantidades que precisam de confirmação.
+6. O usuário revisa as opções e confirma as quantidades.
+7. `POST /api/v1/nutrition/ai/meals` registra a refeição usando o fluxo nutricional existente.
+
+**A IA não calcula nem inventa macros.** Os valores nutricionais vêm das fontes catalogadas, e quantidades estimadas ou ausentes precisam ser confirmadas pelo usuário antes do registro. As credenciais Gemini e USDA ficam exclusivamente no ambiente do backend.
+
+## Stack tecnológica
+
+| Tecnologia | Responsabilidade |
 |---|---|
-| Java | 21 |
-| Spring Boot | 4.2.1 |
-| Spring MVC / Security | API REST, autenticação e autorização JWT |
-| Spring Data JPA / Hibernate | identidade e entidades |
-| Spring JDBC | consultas/transações dos agregados de treino e nutrição |
-| Jakarta Bean Validation | validação de entrada |
-| MySQL | 8.4 |
-| Flyway | migrations V1–V15 |
-| JUnit 5 / Mockito | testes unitários e de integração |
-| Maven Wrapper | build e verificação |
-| Spring Boot Actuator | health checks |
+| **Java 21** | Linguagem da aplicação. |
+| **Spring Boot 4.2.1** | Configuração e execução do serviço. |
+| **Spring MVC** | Endpoints REST. |
+| **Spring Security + OAuth2 Resource Server / JOSE** | Autenticação JWT e autorização. |
+| **Spring Data JPA / Hibernate** | Persistência e validação do modelo. |
+| **Spring JDBC** | Consultas e operações transacionais específicas. |
+| **Jakarta Bean Validation** | Validação dos contratos de entrada. |
+| **MySQL 8.4** | Banco de dados relacional. |
+| **Flyway** | Versionamento e evolução do schema. |
+| **Maven Wrapper** | Build reproduzível. |
+| **JUnit 5 / Mockito / Spring Boot Test** | Testes unitários e de integração. |
+| **Spring Boot Actuator** | Health checks e observabilidade básica. |
+| **Docker Compose** | Ambiente local com API e MySQL. |
+| **GitHub Actions** | Build, testes e validação das migrations. |
 
-## Módulos
+## Estrutura do projeto
 
-- **identity:** cadastro, login, JWT, rotação de refresh token, rate limiting compartilhado, recuperação de senha por token de uso único via SMTP, permissões, perfil, medidas corporais, objetivos, restrições alimentares, consentimentos, exportação e exclusão da conta.
-- **training:** catálogo oficial e particular de exercícios, CRUD de exercícios/variações particulares com soft delete, edição/reordenação de dias e exercícios planejados, prescrição por série, sessões e snapshots históricos imutáveis, histórico e sincronização offline idempotente.
-- **nutrition:** catálogo oficial TACO e alimentos particulares com CRUD e soft delete, nutrientes por base de 100 g/100 ml, porções, conversões explícitas, refeições com edição e snapshots nutricionais atômicos, metas com edição/encerramento e resumo diário.
+```text
+src/main/java/com/fitness/fitness_api/
+├── identity/
+│   ├── controller/
+│   ├── domain/
+│   ├── dto/
+│   ├── repository/
+│   ├── security/
+│   └── service/
+├── training/
+│   ├── controller/
+│   ├── dto/
+│   ├── repository/
+│   └── service/
+├── nutrition/
+│   ├── config/
+│   ├── controller/
+│   ├── dto/
+│   ├── repository/
+│   └── service/
+└── shared/
+    └── api/
 
-IA, hidratação, planejamento alimentar, lista de compras, barcode/Open Food Facts, uploads/CDN e visualização 3D continuam fora do MVP, conforme a definição do produto.
+src/main/resources/
+├── application.yaml
+└── db/migration/           # Migrations Flyway V1–V17
 
-## Documentação
+src/test/java/               # Testes unitários e de integração
+docs/                        # Arquitetura, domínios e operação
+```
 
-- [Visão do produto](docs/PROJECT_OVERVIEW.md)
+## Executando localmente com Docker
+
+A maneira mais simples de iniciar a API é utilizar o Docker Compose. Ele sobe o MySQL 8.4 e o serviço Java; o Flyway aplica as migrations no primeiro início.
+
+### Requisitos
+
+- Docker Desktop com Docker Compose.
+- Git.
+
+### 1. Configurar variáveis de ambiente
+
+Copie o arquivo de exemplo:
+
+```bash
+cp .env.example .env
+```
+
+No Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edite `.env` e substitua as senhas de exemplo. Gere um segredo JWT aleatório com pelo menos 32 bytes:
+
+```bash
+openssl rand -base64 32
+```
+
+Copie o resultado para `JWT_SECRET`. Não utilize a chave de exemplo em nenhum ambiente compartilhado ou publicado.
+
+### 2. Iniciar os serviços
+
+```bash
+docker compose up --build -d
+```
+
+### 3. Acompanhar a inicialização
+
+```bash
+docker compose logs -f api
+```
+
+Quando a API estiver pronta:
+
+- **API:** [http://localhost:8080](http://localhost:8080)
+- **Health check:** [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health)
+
+Para parar os serviços sem apagar os dados:
+
+```bash
+docker compose down
+```
+
+Os dados do MySQL ficam no volume `vigora_mysql_data`. O comando `docker compose down -v` também remove esse volume e apaga o banco local.
+
+## Configurações principais
+
+| Variável | Descrição |
+|---|---|
+| `DB_URL` | JDBC URL de conexão MySQL. |
+| `DB_USERNAME` / `DB_PASSWORD` | Credenciais do usuário da aplicação. |
+| `JWT_SECRET` | Segredo Base64 obrigatório, com no mínimo 32 bytes. |
+| `JWT_ISSUER` | Emissor validado nos tokens. |
+| `JWT_ACCESS_TOKEN_TTL` | Validade do access token (padrão: 15 minutos). |
+| `JWT_REFRESH_TOKEN_TTL` | Validade do refresh token (padrão: 30 dias). |
+| `CORS_ALLOWED_ORIGINS` | Origens exatas permitidas para clientes web. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Configuração SMTP para recuperação de senha. |
+| `PASSWORD_RESET_MAIL_FROM` / `PASSWORD_RESET_URL` | Remetente e URL do fluxo de redefinição. |
+| `GEMINI_API_KEY` | Chave da integração Gemini para interpretação de refeições. |
+| `GEMINI_MODEL` | Modelo Gemini configurável (padrão definido pela aplicação: `gemini-3.8-flash`). |
+| `USDA_FDC_API_KEY` | Chave opcional para consulta complementar ao USDA FoodData Central. |
+| `NUTRITION_AI_MAX_ANALYSES_PER_USER_PER_HOUR` | Limite de análises de IA por usuário (padrão: 20). |
+| `PORT` / `API_PORT` | Porta HTTP interna e porta publicada pelo Docker Compose. |
+
+As chaves externas devem ser configuradas nos secrets do ambiente de execução, como o Render. Nunca coloque credenciais no aplicativo mobile, em commits ou em arquivos versionados.
+
+## API
+
+Os endpoints de negócio utilizam o prefixo `/api/v1`.
+
+| Domínio | Prefixos |
+|---|---|
+| Autenticação e recuperação | `/auth` |
+| Perfil e conta | `/users/me` |
+| Exercícios e catálogo | `/exercises`, `/equipment`, `/muscle-groups` |
+| Fichas e dias de treino | `/workouts`, `/workout-days` |
+| Sessões de treino | `/training-sessions` |
+| Alimentos | `/nutrition/foods` |
+| Refeições | `/nutrition/meals` |
+| Metas e resumo diário | `/nutrition/goals`, `/nutrition/summary/daily` |
+| Análise de refeição com IA | `/nutrition/ai/analyze`, `/nutrition/ai/meals` |
+
+Rotas protegidas exigem `Authorization: Bearer <accessToken>`. As permissões e os contratos completos estão na documentação de cada módulo.
+
+## Banco de dados e migrations
+
+- Banco de referência: **MySQL 8.4**.
+- Evolução do schema controlada exclusivamente pelo **Flyway**.
+- Migrations presentes no `main`: **V1 até V17**.
+- Hibernate utiliza `ddl-auto=validate`; não atualiza o schema automaticamente.
+- Migrations já aplicadas em ambientes compartilhados não devem ser editadas. Novas alterações devem entrar em uma migration versionada.
+
+O workflow [Database migrations](.github/workflows/database-migrations.yml) aplica os arquivos SQL em um MySQL 8.4 limpo e verifica estrutura e integridade do catálogo inicial.
+
+## Testes e CI
+
+Execute build e testes localmente:
+
+```bash
+./mvnw clean verify
+```
+
+No Windows:
+
+```powershell
+.mvnw.cmd clean verify
+```
+
+Os workflows do GitHub Actions cobrem:
+
+- Build e testes Maven com Java 21 e MySQL 8.4.
+- Validação da configuração Docker Compose.
+- Build da imagem Docker do backend.
+- Aplicação das migrations e verificações do banco em uma instância MySQL limpa.
+
+## Documentação técnica
+
+- [Visão geral do produto](docs/PROJECT_OVERVIEW.md)
 - [Arquitetura](docs/ARCHITECTURE.md)
 - [Identidade e autenticação](docs/IDENTITY.md)
 - [Treinamento e sessões](docs/TRAINING.md)
 - [Nutrição e cálculos](docs/NUTRITION.md)
-- [Operação, deploy e prontidão](docs/OPERATIONS.md)
-- [Modelo de dados](docs/DATABASE.md)
-- [Baseline e DER](docs/database/README.md)
+- [Nutrição com IA](docs/NUTRITION_AI.md)
+- [Banco de dados](docs/DATABASE.md)
+- [Operação e deploy](docs/OPERATIONS.md)
 - [Estratégia de testes](docs/TESTING.md)
 - [Contribuição](CONTRIBUTING.md)
 
-## Executar com Docker
+## Estado operacional
 
-Com Docker Desktop instalado, o Compose sobe MySQL 8.4 e a API Java 21. O volume preserva os dados; no primeiro início, Flyway aplica V1–V15. Não é necessário instalar Java, Maven ou MySQL no Windows para executar esta configuração.
+As funcionalidades documentadas refletem o código deste repositório, mas isso não significa que toda configuração de produção esteja concluída. Antes de disponibilizar o serviço publicamente, configure e valide TLS, CORS com origens oficiais, SMTP, secrets, monitoramento, backups, restauração, política de retenção e os fluxos de verificação de e-mail e privacidade descritos em [Operação e deploy](docs/OPERATIONS.md).
 
-1. Copie o arquivo de exemplo: CMD: copy .env.example .env (PowerShell: Copy-Item .env.example .env).
-2. Edite .env e substitua as senhas de exemplo. Gere uma chave JWT no PowerShell com:
+## Repositório relacionado
 
-    $bytes = New-Object byte[] 32
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    $rng.GetBytes($bytes)
-    [Convert]::ToBase64String($bytes)
+- **Aplicativo mobile:** [devEduLucas/VIGORA_Mobile](https://github.com/devEduLucas/VIGORA_Mobile)
 
-3. Copie o resultado para JWT_SECRET e execute:
+---
 
-    docker compose up --build -d
-
-4. Acompanhe a API e as migrations:
-
-    docker compose logs -f api
-
-API: http://localhost:8080  
-Health check: http://localhost:8080/actuator/health
-
-Para parar sem apagar o banco: docker compose down. Os dados ficam no volume vigora_mysql_data. Não use docker compose down -v, exceto quando quiser apagar o banco local. O arquivo .env contém segredos e não deve ser enviado ao Git.
-
-## Banco e migrations
-
-V1–V8 formam a baseline original. V9 inclui a permissão de exercícios particulares; V10 adiciona o hash de sincronização idempotente; V11 mantém precisão e valores ausentes; V12 importa os 597 alimentos TACO e porções de 100 g; V13 importa 19.694 valores nutricionais da composição e do perfil de ácidos graxos; V14 amplia a atribuição nutricional do snapshot; V15 adiciona buckets compartilhados de rate limiting para autenticação. A tabela de tokens de recuperação já existe desde V1 e é reutilizada sem alterar migrations aplicadas.
-
-Não altere migrations aplicadas em ambientes compartilhados. Qualquer ajuste de schema deve ser uma migration Flyway nova. A CI executa V1–V15 na ordem numérica em MySQL 8.4 e verifica contagem e integridade dos dados oficiais.
-
-## Configuração local
-
-Pré-requisitos: JDK 21, MySQL 8.4, Git. Crie um schema vazio chamado `vigora_db`. A aplicação usa `ddl-auto: validate`; o Flyway controla o schema.
-
-| Variável | Obrigatória | Padrão |
-|---|---:|---|
-| `DB_URL` | Não | JDBC local para `vigora_db` |
-| `DB_USERNAME` | Não | `root` |
-| `DB_PASSWORD` | Não | vazio (somente local) |
-| `JWT_SECRET` | **Sim** | sem padrão; Base64 com pelo menos 32 bytes |
-| `JWT_ISSUER` | Não | `vigora-backend` |
-| `JWT_ACCESS_TOKEN_TTL` | Não | `PT15M` |
-| `JWT_REFRESH_TOKEN_TTL` | Não | `P30D` |
-| `CORS_ALLOWED_ORIGINS` | Não | vazio; origens exatas separadas por vírgula |
-| `MAIL_HOST` | Para recuperação | sem padrão |
-| `MAIL_PORT` | Não | `587` |
-| `MAIL_USERNAME` / `MAIL_PASSWORD` | Conforme SMTP | sem padrão |
-| `PASSWORD_RESET_MAIL_FROM` | Para recuperação | sem padrão |
-| `PASSWORD_RESET_URL` | Para recuperação | URL HTTPS do cliente |
-| `PASSWORD_RESET_TOKEN_TTL` | Não | `PT30M` |
-| `AUTH_LOGIN_LIMIT_PER_IP` | Não | `60` por 15 min |
-| `AUTH_LOGIN_LIMIT_PER_ACCOUNT_IP` | Não | `5` por 15 min |
-| `AUTH_REGISTER_LIMIT_PER_IP` | Não | `5` por 1 hora |
-| `AUTH_REFRESH_LIMIT_PER_IP` | Não | `30` por 15 min |
-| `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR` | Não | `false` |
-
-Gere uma chave JWT com `openssl rand -base64 32`. Exemplo Linux/macOS/Git Bash:
-
-```bash
-export DB_URL='jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
-export DB_USERNAME='root'
-export DB_PASSWORD='sua_senha_local'
-export JWT_SECRET="$(openssl rand -base64 32)"
-./mvnw clean verify
-./mvnw spring-boot:run
-```
-
-Windows PowerShell:
-
-```powershell
-$env:DB_URL = "jdbc:mysql://localhost:3306/vigora_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-$env:DB_USERNAME = "root"
-$env:DB_PASSWORD = "sua_senha_local"
-$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-.mvnw.cmd clean verify
-.mvnw.cmd spring-boot:run
-```
-
-Nunca versione ou registre o valor de `JWT_SECRET` ou das credenciais SMTP. Em produção, configure-os no secret manager do provedor. Defina `CORS_ALLOWED_ORIGINS` com as origens exatas do cliente web, separadas por vírgula; curingas não são aceitos e o padrão vazio bloqueia CORS cross-origin. Sem SMTP/remetente/URL configurados, o endpoint de solicitação retorna HTTP 503 sem consultar se o e-mail existe.
-
-## Endpoints principais
-
-Todos os endpoints de negócio ficam sob `/api/v1`. Os contratos, exemplos e permissões estão nos documentos de cada módulo.
-
-| Área | Prefixo |
-|---|---|
-| Cadastro/autenticação/recuperação | `/auth` |
-| Perfil/medidas/objetivos/conta | `/users/me` |
-| Exercícios/equipamentos/músculos | `/exercises`, `/equipment`, `/muscle-groups` |
-| Fichas e dias | `/workouts`, `/workout-days` |
-| Sessões | `/training-sessions` |
-| Alimentos | `/nutrition/foods` |
-| Refeições | `/nutrition/meals` |
-| Metas e resumo | `/nutrition/goals`, `/nutrition/summary/daily` |
-
-Rotas protegidas exigem `Authorization: Bearer <accessToken>`.
-
-## Qualidade / CI
-
-```bash
-./mvnw clean verify
-```
-
-GitHub Actions executa Maven verify em Java 21/MySQL 8.4 e aplica as migrations V1–V15 em um banco MySQL 8.4 vazio. A suíte combina testes unitários de regras/serviços, integração com MySQL para persistência, ownership e preservação de snapshots, e testes HTTP com MockMvc para autenticação, Problem Details, autorização, CORS, CRUD de catálogos, manutenção de fichas, edição de refeições/metas e fluxos de autenticação com JWT real. Checks verdes não substituem testes de aceitação com Android/Web nem configuração de produção.
-
-## Fluxo de contribuição
-
-Não desenvolva diretamente na `main`. Crie uma branch por funcionalidade, faça commits pequenos e descritivos, execute testes e abra Pull Request. A integração deve ocorrer somente após revisão funcional, de segurança e de deploy.
+<div align="center">
+  <sub>VIGORA Backend — Java · Spring Boot · MySQL</sub>
+</div>
