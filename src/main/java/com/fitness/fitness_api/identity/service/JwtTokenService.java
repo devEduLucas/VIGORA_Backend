@@ -45,6 +45,7 @@ public class JwtTokenService {
             .subject(usuario.getId().toString())
             .claim("roles", roles)
             .claim("authorities", authorities)
+            .claim("email_verified", usuario.getEmailVerificadoEm() != null)
             .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

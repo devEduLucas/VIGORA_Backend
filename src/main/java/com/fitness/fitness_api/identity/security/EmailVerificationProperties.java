@@ -9,8 +9,7 @@ import java.time.Duration;
 public record EmailVerificationProperties(
     Duration tokenTtl,
     String mailFrom,
-    String verificationUrl,
-    String smtpHost
+    String verificationUrl
 ) {
     public EmailVerificationProperties {
         tokenTtl = tokenTtl == null || tokenTtl.isNegative() || tokenTtl.isZero()
@@ -18,9 +17,8 @@ public record EmailVerificationProperties(
             ? Duration.ofMinutes(30) : tokenTtl;
     }
 
-    public boolean hasDeliveryConfiguration() {
-        if (smtpHost == null || smtpHost.isBlank()
-                || mailFrom == null || mailFrom.isBlank()
+    public boolean hasLinkConfiguration() {
+        if (mailFrom == null || mailFrom.isBlank()
                 || verificationUrl == null || verificationUrl.isBlank()) {
             return false;
         }
@@ -28,10 +26,9 @@ public record EmailVerificationProperties(
         try {
             URI uri = URI.create(verificationUrl);
             return uri.getHost() != null
-                && (uri.getScheme() != null)
-                && (uri.getScheme().equalsIgnoreCase("https")
-                    || uri.getScheme().equalsIgnoreCase("http")
-                    || uri.getScheme().equalsIgnoreCase("vigora"));
+                && ("https".equalsIgnoreCase(uri.getScheme())
+                    || "http".equalsIgnoreCase(uri.getScheme())
+                    || "vigora".equalsIgnoreCase(uri.getScheme()));
         } catch (IllegalArgumentException exception) {
             return false;
         }

@@ -13,6 +13,7 @@ import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidCred
 import com.fitness.fitness_api.identity.exception.IdentityExceptions.InvalidPasswordException;
 import com.fitness.fitness_api.identity.repository.PapelRepository;
 import com.fitness.fitness_api.identity.repository.UsuarioRepository;
+import com.fitness.fitness_api.shared.api.ApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -90,6 +91,13 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
             .filter(Usuario::estaAtivo)
             .orElseThrow(InvalidCredentialsException::new);
+
+        if (usuario.getEmailVerificadoEm() == null) {
+            throw ApiException.forbidden(
+                "EMAIL_NOT_VERIFIED",
+                "Confirme seu endereço de e-mail antes de entrar no VIGORA."
+            );
+        }
 
         return createAuthResponse(usuario, refreshTokenService.issue(usuario));
     }

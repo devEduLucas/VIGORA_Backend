@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -34,6 +35,7 @@ class PrivateCatalogCrudHttpIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JsonMapper jsonMapper;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
 
     @Test
     @Transactional
@@ -246,7 +248,26 @@ class PrivateCatalogCrudHttpIntegrationTest {
             .andExpect(status().isCreated())
             .andReturn();
 
-        return jsonMapper.readTree(result.getResponse().getContentAsString())
+        String refreshToken = jsonMapper.readTree(result.getResponse().getContentAsString())
+            .get("refreshToken").asString();
+        jdbc.update(
+            "UPDATE usuarios SET email_verificado_em = UTC_TIMESTAMP(6) WHERE email = ?",
+            email
+        );
+        entityManager.flush();
+        entityManager.clear();
+
+        MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh")
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(Map.of("refreshToken", refreshToken))))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        return jsonMapper.readTree(refreshed.getResponse().getContentAsString())
             .get("accessToken").asString();
     }
 

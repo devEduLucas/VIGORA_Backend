@@ -8,7 +8,6 @@ import com.fitness.fitness_api.identity.repository.PasswordResetRepository.Passw
 import com.fitness.fitness_api.identity.repository.UsuarioRepository;
 import com.fitness.fitness_api.identity.security.PasswordResetProperties;
 import com.fitness.fitness_api.shared.api.ApiException;
-import org.springframework.mail.MailException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,7 +48,7 @@ public class PasswordResetService {
 
     @Transactional
     public void requestPasswordReset(String email) {
-        // Fail closed before looking up the account, so missing SMTP configuration cannot
+        // Fail closed before looking up the account, so missing Brevo API configuration cannot
         // turn this endpoint into an account-enumeration oracle.
         if (!emailSender.isAvailable()) {
             throw ApiException.serviceUnavailable(
@@ -71,7 +70,7 @@ public class PasswordResetService {
         // must be visible to the client and must not invalidate a previously issued link.
         try {
             emailSender.sendResetLink(usuario.getEmail(), rawToken);
-        } catch (MailException exception) {
+        } catch (EmailDeliveryException exception) {
             throw ApiException.serviceUnavailable(
                 "PASSWORD_RESET_UNAVAILABLE",
                 "Não foi possível enviar o e-mail de recuperação. Tente novamente mais tarde."

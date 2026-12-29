@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -21,7 +22,9 @@ import java.util.Base64;
     AuthRateLimitProperties.class,
     PasswordResetProperties.class,
     EmailVerificationProperties.class,
-    CorsProperties.class
+    CorsProperties.class,
+    GoogleAuthProperties.class,
+    BrevoEmailProperties.class
 })
 public class JwtSecurityConfiguration {
 
@@ -50,7 +53,17 @@ public class JwtSecurityConfiguration {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
     }
 
+    @Bean("googleIdTokenDecoder")
+    JwtDecoder googleIdTokenDecoder() {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
+            .withJwkSetUri("https://www.googleapis.com/oauth2/v3/certs")
+            .build();
+        decoder.setJwtValidator(JwtValidators.createDefault());
+        return decoder;
+    }
+
     @Bean
+    @Primary
     JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
             .macAlgorithm(MacAlgorithm.HS256)

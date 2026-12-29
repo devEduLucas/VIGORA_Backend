@@ -7,7 +7,6 @@ import com.fitness.fitness_api.identity.repository.EmailVerificationRepository.E
 import com.fitness.fitness_api.identity.repository.UsuarioRepository;
 import com.fitness.fitness_api.identity.security.EmailVerificationProperties;
 import com.fitness.fitness_api.shared.api.ApiException;
-import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,7 +43,7 @@ public class EmailVerificationService {
 
     @Transactional
     public void requestVerification(String email) {
-        // Validate delivery configuration before looking up an account to keep the
+        // Validate Brevo delivery configuration before looking up an account to keep the
         // response independent of whether the address belongs to a registered user.
         if (!emailSender.isAvailable()) {
             throw ApiException.serviceUnavailable(
@@ -66,7 +65,7 @@ public class EmailVerificationService {
 
         try {
             emailSender.sendVerificationLink(usuario.getEmail(), rawToken);
-        } catch (MailException exception) {
+        } catch (EmailDeliveryException exception) {
             throw ApiException.serviceUnavailable(
                 "EMAIL_VERIFICATION_UNAVAILABLE",
                 "Não foi possível enviar o e-mail de confirmação. Tente novamente."

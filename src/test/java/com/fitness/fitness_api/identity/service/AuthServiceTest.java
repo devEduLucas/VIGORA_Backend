@@ -21,6 +21,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.LinkedHashSet;
 import java.util.Optional;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import com.fitness.fitness_api.shared.api.ApiException;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -105,6 +108,7 @@ class AuthServiceTest {
         usuario.setId(UUID.randomUUID());
         usuario.setNomeCompleto("Eduardo Lucas");
         usuario.setEmail("eduardo@example.com");
+        usuario.setEmailVerificadoEm(LocalDateTime.now(ZoneOffset.UTC));
 
         Papel userRole = new Papel();
         userRole.setCodigo("USER");

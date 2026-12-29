@@ -14,10 +14,28 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - Falhas de login apresentam resposta genérica.
 - Login, cadastro, refresh, recuperação de senha e confirmação de e-mail aplicam rate limiting compartilhado via MySQL; os identificadores são armazenados como HMAC-SHA256, nunca como e-mail/IP em texto puro.
 - Limites padrão: login 60/IP e 5 por combinação conta+IP por janela de 15 minutos; cadastro 5/IP por hora; refresh 30/IP por 15 minutos; solicitação de recuperação 5/IP por 15 minutos; conclusão da recuperação 10/IP por 15 minutos.
-- Solicitação de confirmação e consumo de token também são limitados a 5 e 10 tentativas por IP, respectivamente, por janela de 15 minutos.\n- Excesso de tentativas retorna HTTP 429, Problem Details e cabeçalho `Retry-After`. Buckets expirados são removidos periodicamente.
+- Solicitação de confirmação e consumo de token também são limitados a 5 e 10 tentativas por IP, respectivamente, por janela de 15 minutos.
+- Excesso de tentativas retorna HTTP 429, Problem Details e cabeçalho `Retry-After`. Buckets expirados são removidos periodicamente.
 - O IP remoto é usado por padrão. `X-Forwarded-For` é ignorado; só pode ser confiado com `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR=true` quando o proxy de borda sobrescreve esse cabeçalho e o backend não é acessível diretamente.
 - A role padrão no cadastro é USER. Códigos de permissão são carregados nas claims do JWT.
 - Respostas de domínio e validação usam Problem Details; erros inesperados não expõem SQL ou stack trace.
+
+## Confirmação de e-mail
+
+- O cadastro mobile solicita um link de confirmação após registrar os consentimentos legais.
+- `POST /api/v1/auth/email/verification/request` envia novamente o link sem revelar se o e-mail pertence a uma conta.
+- `POST /api/v1/auth/email/verification/confirm` consome o token temporário, de uso único, e grava `usuarios.email_verificado_em`.
+- Contas criadas por senha recebem um access token restrito até a confirmação: somente o registro do consentimento legal pode ser feito com esse token. As demais rotas autenticadas exigem a claim `email_verified=true`.
+- O login por e-mail/senha responde HTTP 403 com `EMAIL_NOT_VERIFIED` enquanto o endereço não estiver confirmado. Após a confirmação, o app rotaciona o refresh token para receber um access token com a claim atualizada.
+- O link nativo usa `vigora://verify-email?token=...`. Configure `BREVO_API_KEY`, `BREVO_SENDER_NAME`, `EMAIL_VERIFICATION_MAIL_FROM` (ou `PASSWORD_RESET_MAIL_FROM`) e `EMAIL_VERIFICATION_URL`. O envio usa a API HTTPS do Brevo (porta 443), sem conexão SMTP.
+
+## Autenticação com Google
+
+- `POST /api/v1/auth/google/login` valida o ID Token do Google e autentica uma conta VIGORA existente com o mesmo e-mail verificado.
+- `POST /api/v1/auth/google/register` cria uma conta com e-mail já verificado e grava o aceite dos Termos de Uso/Política de Privacidade na mesma transação.
+- O backend valida assinatura e validade temporal pelo JWKS oficial do Google, além de emissor, audiência, `azp`, `sub` e `email_verified=true`. O ID Token nunca é aceito apenas com base no e-mail enviado pelo cliente.
+- Configure `GOOGLE_OAUTH_CLIENT_IDS` com os OAuth Client IDs separados por vírgula: Web e Android (e iOS, quando habilitado). A audiência deve corresponder ao Web Client ID usado para obter o ID Token; o Android Client ID também é aceito como `azp`.
+- O mobile envia o ID Token ao backend e armazena a sessão VIGORA (access token + refresh token). O app nunca recebe nem armazena um Client Secret do Google.
 
 ## Recuperação de senha
 
@@ -26,8 +44,8 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - O token tem 256 bits aleatórios, é enviado por e-mail, persiste somente como SHA-256, expira em 30 minutos por padrão e só pode ser consumido uma vez.
 - Uma nova solicitação invalida links anteriores da mesma conta. A conclusão altera a senha e revoga todas as sessões de refresh da conta.
 - Tokens inválidos, expirados, usados ou associados a contas inativas recebem o mesmo erro.
-- O recurso falha fechado com HTTP 503 quando SMTP, remetente ou URL do cliente não estão configurados. Falhas do provedor não persistem um novo token.
-- Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `PASSWORD_RESET_MAIL_FROM`, `PASSWORD_RESET_URL` e, opcionalmente, `PASSWORD_RESET_TOKEN_TTL`. Use uma URL HTTPS quando houver uma página web de recuperação ou o deep link nativo `vigora://reset-password` para abrir o aplicativo.
+- O recurso falha fechado com HTTP 503 quando a chave da API Brevo, o remetente verificado ou a URL do cliente não estão configurados. Falhas do provedor não persistem um novo token.
+- Configure `BREVO_API_KEY`, `BREVO_SENDER_NAME`, `PASSWORD_RESET_MAIL_FROM`, `PASSWORD_RESET_URL` e, opcionalmente, `PASSWORD_RESET_TOKEN_TTL`. Use uma URL HTTPS quando houver uma página web de recuperação ou o deep link nativo `vigora://reset-password` para abrir o aplicativo.
 
 ## Variáveis
 
@@ -42,7 +60,11 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 | POST | `/api/v1/auth/refresh` | Público (refresh token) |
 | POST | `/api/v1/auth/logout` | Público (revoga refresh token) |
 | POST | `/api/v1/auth/password/forgot` | Público (rate limited) |
-| POST | `/api/v1/auth/password/reset` | Público (token de uso único, rate limited) |\n| POST | `/api/v1/auth/email/verification/request` | Público (rate limited, resposta genérica) |\n| POST | `/api/v1/auth/email/verification/confirm` | Público (token de uso único, rate limited) |
+| POST | `/api/v1/auth/password/reset` | Público (token de uso único, rate limited) |
+| POST | `/api/v1/auth/email/verification/request` | Público (rate limited, resposta genérica) |
+| POST | `/api/v1/auth/email/verification/confirm` | Público (token de uso único, rate limited) |
+| POST | `/api/v1/auth/google/login` | Público (ID Token Google validado, rate limited) |
+| POST | `/api/v1/auth/google/register` | Público (ID Token + aceite legal, rate limited) |
 | GET | `/api/v1/users/me` | `USER_READ_SELF` |
 | GET | `/api/v1/users/me/profile` | `PROFILE_READ_SELF` |
 | PUT | `/api/v1/users/me/profile` | `PROFILE_UPDATE_SELF` |
@@ -66,4 +88,4 @@ A exclusão exige a senha atual e remove sessão/ficha/variação/exercício par
 
 ## Limites antes da produção
 
-MFA e login social ainda não fazem parte do backend. A confirmação de e-mail está implementada e grava a data de validação, mas não é obrigatória para acessar a API nesta entrega. A configuração SMTP é necessária para habilitar recuperação de senha e confirmação de e-mail em produção. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Access tokens já emitidos permanecem válidos até sua expiração curta; após recuperação, refresh tokens são revogados e o cliente deve autenticar novamente.
+MFA ainda não faz parte do backend. A chave da API transacional do Brevo e um remetente verificado são necessários para habilitar recuperação de senha e confirmação de e-mail em produção. A autenticação Google requer os OAuth Client IDs corretos no Google Cloud Console e em `GOOGLE_OAUTH_CLIENT_IDS` no ambiente do backend. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Access tokens já emitidos permanecem válidos até sua expiração curta; após recuperação, refresh tokens são revogados e o cliente deve autenticar novamente.
