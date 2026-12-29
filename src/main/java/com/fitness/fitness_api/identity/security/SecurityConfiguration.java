@@ -4,6 +4,7 @@ import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -13,6 +14,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -102,9 +105,21 @@ public class SecurityConfiguration {
                     "/api/v1/auth/password/reset",
                     "/api/v1/auth/email/verification/request",
                     "/api/v1/auth/email/verification/confirm",
+                    "/api/v1/auth/google/login",
+                    "/api/v1/auth/google/register",
                     "/actuator/health"
                 ).permitAll()
-                .anyRequest().authenticated())
+                .requestMatchers(HttpMethod.POST, "/api/v1/users/me/consents").authenticated()
+                .anyRequest().access((authentication, context) -> {
+                    var current = authentication.get();
+                    if (!(current instanceof JwtAuthenticationToken jwtAuthentication)) {
+                        return new AuthorizationDecision(false);
+                    }
+                    Boolean verified = jwtAuthentication.getToken().getClaim("email_verified");
+                    // Missing claim keeps already-issued pre-enforcement access tokens working
+                    // until they expire. All new tokens explicitly carry true or false.
+                    return new AuthorizationDecision(verified == null || Boolean.TRUE.equals(verified));
+                }))
             .oauth2ResourceServer(resourceServer -> resourceServer
                 .authenticationEntryPoint((request, response, exception) ->
                     writeSecurityProblem(jsonMapper, response, HttpStatus.UNAUTHORIZED,
