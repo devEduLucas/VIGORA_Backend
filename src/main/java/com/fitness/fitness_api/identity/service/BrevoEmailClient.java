@@ -1,6 +1,7 @@
 package com.fitness.fitness_api.identity.service;
 
 import com.fitness.fitness_api.identity.security.BrevoEmailProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -18,6 +19,7 @@ public class BrevoEmailClient {
     private final RestClient restClient;
     private final BrevoEmailProperties properties;
 
+    @Autowired
     public BrevoEmailClient(BrevoEmailProperties properties) {
         this(RestClient.create(), properties);
     }
