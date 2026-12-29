@@ -1,6 +1,9 @@
 package com.fitness.fitness_api.identity.controller;
 
 import com.fitness.fitness_api.identity.dto.AuthResponse;
+import com.fitness.fitness_api.identity.dto.EmailVerificationDtos.Accepted;
+import com.fitness.fitness_api.identity.dto.EmailVerificationDtos.Confirm;
+import com.fitness.fitness_api.identity.dto.EmailVerificationDtos.Request;
 import com.fitness.fitness_api.identity.dto.LoginRequest;
 import com.fitness.fitness_api.identity.dto.LogoutRequest;
 import com.fitness.fitness_api.identity.dto.PasswordResetDtos.ForgotPasswordRequest;
@@ -11,6 +14,7 @@ import com.fitness.fitness_api.identity.dto.RegisterRequest;
 import com.fitness.fitness_api.identity.security.ClientAddressResolver;
 import com.fitness.fitness_api.identity.service.AuthRateLimitService;
 import com.fitness.fitness_api.identity.service.AuthService;
+import com.fitness.fitness_api.identity.service.EmailVerificationService;
 import com.fitness.fitness_api.identity.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -35,6 +39,7 @@ public class AuthController {
     private final AuthRateLimitService authRateLimitService;
     private final ClientAddressResolver clientAddressResolver;
     private final PasswordResetService passwordResetService;
+    private final EmailVerificationService emailVerificationService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(
@@ -64,6 +69,25 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody LogoutRequest request) {
         authService.logout(request.refreshToken());
+    }
+
+    @PostMapping("/email/verification/request")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Accepted requestEmailVerification(
+            @Valid @RequestBody Request request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkEmailVerificationRequestAllowed(clientAddressResolver.resolve(servletRequest));
+        emailVerificationService.requestVerification(request.email());
+        return new Accepted("Se o endereço estiver pendente de confirmação, enviaremos um novo link.");
+    }
+
+    @PostMapping("/email/verification/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmail(
+            @Valid @RequestBody Confirm request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkEmailVerificationCompletionAllowed(clientAddressResolver.resolve(servletRequest));
+        emailVerificationService.confirmEmail(request.token());
     }
 
     @PostMapping("/password/forgot")
