@@ -83,7 +83,7 @@ class BrevoEmailClientTest {
     @Test
     void reportsUnavailableWhenApiKeyIsMissingWithoutMakingARequest() {
         BrevoEmailClient client = new BrevoEmailClient(
-            RestClient.builder(),
+            RestClient.create(),
             new BrevoEmailProperties("", "VIGORA")
         );
 
