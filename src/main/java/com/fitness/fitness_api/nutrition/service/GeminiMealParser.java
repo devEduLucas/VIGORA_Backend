@@ -31,26 +31,32 @@ public class GeminiMealParser {
         """;
 
     private static final Map<String, Object> RESPONSE_SCHEMA = Map.of(
-        "type", "OBJECT",
+        "type", "object",
+        "additionalProperties", false,
         "properties", Map.of(
-            "mealName", Map.of("type", "STRING"),
+            "mealName", Map.of("type", "string"),
             "items", Map.of(
-                "type", "ARRAY",
+                "type", "array",
+                "minItems", 1,
+                "maxItems", 30,
                 "items", Map.of(
-                    "type", "OBJECT",
+                    "type", "object",
+                    "additionalProperties", false,
                     "properties", Map.of(
-                        "foodName", Map.of("type", "STRING"),
-                        "preparation", Map.of("type", "STRING", "nullable", true),
-                        "quantityDescription", Map.of("type", "STRING"),
-                        "quantityGrams", Map.of("type", "NUMBER", "nullable", true, "minimum", 0),
-                        "quantityEstimated", Map.of("type", "BOOLEAN")
+                        "foodName", Map.of("type", "string"),
+                        "preparation", Map.of("type", "string"),
+                        "quantityDescription", Map.of("type", "string"),
+                        "quantityGrams", Map.of("type", "number", "minimum", 0),
+                        "quantityEstimated", Map.of("type", "boolean")
                     ),
-                    "required", List.of(
-                        "foodName", "preparation", "quantityDescription", "quantityGrams", "quantityEstimated"
-                    )
+                    "required", List.of("foodName", "quantityDescription", "quantityEstimated")
                 )
             ),
-            "clarificationQuestions", Map.of("type", "ARRAY", "items", Map.of("type", "STRING"))
+            "clarificationQuestions", Map.of(
+                "type", "array",
+                "items", Map.of("type", "string"),
+                "maxItems", 10
+            )
         ),
         "required", List.of("mealName", "items", "clarificationQuestions")
     );
