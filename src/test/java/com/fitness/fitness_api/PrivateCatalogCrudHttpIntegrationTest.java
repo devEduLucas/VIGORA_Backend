@@ -254,6 +254,7 @@ class PrivateCatalogCrudHttpIntegrationTest {
             "UPDATE usuarios SET email_verificado_em = UTC_TIMESTAMP(6) WHERE email = ?",
             email
         );
+        entityManager.flush();
         entityManager.clear();
 
         MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh")
