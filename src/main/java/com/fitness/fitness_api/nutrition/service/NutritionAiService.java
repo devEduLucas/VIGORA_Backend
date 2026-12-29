@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -26,22 +25,25 @@ public class NutritionAiService {
     private final FoodCatalogRepository foods;
     private final ExternalFoodCatalogRepository externalFoods;
     private final NutritionService nutrition;
+    private final NutritionAiRateLimitService rateLimit;
 
     public NutritionAiService(
             GeminiMealParser gemini,
             UsdaFoodDataService usda,
             FoodCatalogRepository foods,
             ExternalFoodCatalogRepository externalFoods,
-            NutritionService nutrition) {
+            NutritionService nutrition,
+            NutritionAiRateLimitService rateLimit) {
         this.gemini = gemini;
         this.usda = usda;
         this.foods = foods;
         this.externalFoods = externalFoods;
         this.nutrition = nutrition;
+        this.rateLimit = rateLimit;
     }
 
-    @Transactional(readOnly = true)
     public AiMealAnalysisResponse analyze(UUID userId, AnalyzeMealRequest request) {
+        rateLimit.checkAllowed(userId);
         GeminiMealParser.ParsedMeal parsed = gemini.parse(request.description().trim());
         List<AiFoodItem> items = new ArrayList<>();
 
