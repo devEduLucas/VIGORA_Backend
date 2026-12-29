@@ -80,6 +80,13 @@ public class GoogleAuthService {
 
     @Transactional
     public AuthResponse register(GoogleRegisterRequest request) {
+        if (!request.acceptedTerms()) {
+            throw ApiException.badRequest(
+                "LEGAL_ACCEPTANCE_REQUIRED",
+                "É necessário aceitar os Termos de Uso e a Política de Privacidade para criar uma conta."
+            );
+        }
+
         GoogleIdTokenVerifier.VerifiedGoogleIdentity identity = tokenVerifier.verify(request.idToken());
         if (usuarioRepository.existsByEmailIgnoreCase(identity.email())) {
             throw new EmailAlreadyRegisteredException();
