@@ -27,7 +27,7 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - Uma nova solicitação invalida links anteriores da mesma conta. A conclusão altera a senha e revoga todas as sessões de refresh da conta.
 - Tokens inválidos, expirados, usados ou associados a contas inativas recebem o mesmo erro.
 - O recurso falha fechado com HTTP 503 quando SMTP, remetente ou URL do cliente não estão configurados. Falhas do provedor não persistem um novo token.
-- Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `PASSWORD_RESET_MAIL_FROM`, `PASSWORD_RESET_URL` e, opcionalmente, `PASSWORD_RESET_TOKEN_TTL`. A URL deve ser HTTPS em produção.
+- Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `PASSWORD_RESET_MAIL_FROM`, `PASSWORD_RESET_URL` e, opcionalmente, `PASSWORD_RESET_TOKEN_TTL`. Use uma URL HTTPS quando houver uma página web de recuperação ou o deep link nativo `vigora://reset-password` para abrir o aplicativo.
 
 ## Variáveis
 
