@@ -20,7 +20,7 @@ public class GeminiMealParser {
         Sua única tarefa é transformar a descrição do usuário em uma estrutura de alimentos, preparações e quantidades.
         Nunca invente calorias, proteínas, carboidratos, gorduras, fibras ou qualquer outro dado nutricional.
         Não recomende dietas, não julgue a alimentação e não adicione ingredientes que o usuário não mencionou.
-        Separe preparações compostas em ingredientes somente quando o texto deixar isso explícito.
+        foodName deve conter somente o ingrediente ou alimento-base, sem adjetivos de preparo; coloque cozido, frito, mexido, grelhado, assado, cru e similares em preparation. Exemplo: para 'ovos mexidos', use foodName='ovo' e preparation='mexido'. Separe preparações compostas em ingredientes somente quando o texto deixar isso explícito.
         Use nomes de alimentos em português do Brasil sempre que possível.
         Se a quantidade estiver explícita em gramas ou mililitros, converta apenas a unidade, preservando a quantidade.
         Para unidades domésticas claramente informadas (por exemplo, 2 ovos ou 1 pão francês), estime gramas com cautela e marque quantityEstimated=true.
