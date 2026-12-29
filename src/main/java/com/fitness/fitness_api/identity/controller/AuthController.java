@@ -5,6 +5,8 @@ import com.fitness.fitness_api.identity.dto.EmailVerificationDtos.Accepted;
 import com.fitness.fitness_api.identity.dto.EmailVerificationDtos.Confirm;
 import com.fitness.fitness_api.identity.dto.EmailVerificationDtos.Request;
 import com.fitness.fitness_api.identity.dto.LoginRequest;
+import com.fitness.fitness_api.identity.dto.GoogleAuthDtos.GoogleLoginRequest;
+import com.fitness.fitness_api.identity.dto.GoogleAuthDtos.GoogleRegisterRequest;
 import com.fitness.fitness_api.identity.dto.LogoutRequest;
 import com.fitness.fitness_api.identity.dto.PasswordResetDtos.ForgotPasswordRequest;
 import com.fitness.fitness_api.identity.dto.PasswordResetDtos.PasswordResetAccepted;
@@ -15,6 +17,7 @@ import com.fitness.fitness_api.identity.security.ClientAddressResolver;
 import com.fitness.fitness_api.identity.service.AuthRateLimitService;
 import com.fitness.fitness_api.identity.service.AuthService;
 import com.fitness.fitness_api.identity.service.EmailVerificationService;
+import com.fitness.fitness_api.identity.service.GoogleAuthService;
 import com.fitness.fitness_api.identity.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -40,6 +43,7 @@ public class AuthController {
     private final ClientAddressResolver clientAddressResolver;
     private final PasswordResetService passwordResetService;
     private final EmailVerificationService emailVerificationService;
+    private final GoogleAuthService googleAuthService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(
@@ -55,6 +59,22 @@ public class AuthController {
             HttpServletRequest servletRequest) {
         authRateLimitService.checkLoginAllowed(request.email(), clientAddressResolver.resolve(servletRequest));
         return authService.login(request);
+    }
+
+    @PostMapping("/google/login")
+    public AuthResponse googleLogin(
+            @Valid @RequestBody GoogleLoginRequest request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkLoginAllowed("google-oauth", clientAddressResolver.resolve(servletRequest));
+        return googleAuthService.login(request.idToken());
+    }
+
+    @PostMapping("/google/register")
+    public ResponseEntity<AuthResponse> googleRegister(
+            @Valid @RequestBody GoogleRegisterRequest request,
+            HttpServletRequest servletRequest) {
+        authRateLimitService.checkRegistrationAllowed(clientAddressResolver.resolve(servletRequest));
+        return ResponseEntity.status(HttpStatus.CREATED).body(googleAuthService.register(request));
     }
 
     @PostMapping("/refresh")
