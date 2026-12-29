@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -28,6 +29,7 @@ class AuthenticationFlowHttpIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JsonMapper jsonMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private EntityManager entityManager;
 
 
     @Test
@@ -130,6 +132,8 @@ class AuthenticationFlowHttpIntegrationTest {
             "UPDATE usuarios SET email_verificado_em = UTC_TIMESTAMP(6) WHERE email = ?",
             email
         );
+        // The test transaction may still hold the newly registered unverified Usuario.
+        entityManager.clear();
 
         MvcResult registrationRefresh = mockMvc.perform(post("/api/v1/auth/refresh")
                 .with(request -> {
