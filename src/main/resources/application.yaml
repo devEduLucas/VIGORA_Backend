@@ -68,3 +68,11 @@ security:
     cleanup-delay-ms: ${AUTH_RATE_LIMIT_CLEANUP_DELAY_MS:3600000}
     # Enable only when the reverse proxy overwrites X-Forwarded-For and direct app access is blocked.
     trust-forwarded-for: ${AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR:false}
+
+nutrition:
+  ai:
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-3.8-flash}
+    usda:
+      api-key: ${USDA_FDC_API_KEY:}
