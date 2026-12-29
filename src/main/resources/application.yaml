@@ -36,7 +36,9 @@ security:
     secret: ${JWT_SECRET}
     issuer: ${JWT_ISSUER:vigora-backend}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
-    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}
+    # Default: 184 days, ensuring at least six calendar months without activity.
+    # Keep JWT_REFRESH_TOKEN_TTL optional; no Render variable is required.
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P184D}
 
   google:
     # Comma-separated OAuth client IDs accepted as Google ID-token audiences/authorized parties.
