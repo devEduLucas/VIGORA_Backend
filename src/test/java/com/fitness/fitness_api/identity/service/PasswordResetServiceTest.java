@@ -100,7 +100,7 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void doesNotPersistAResetTokenWhenMailDeliveryFails() {
+    void reportsDeliveryFailureAndDoesNotPersistAResetTokenWhenMailDeliveryFails() {
         UUID userId = UUID.randomUUID();
         Usuario user = new Usuario();
         user.setId(userId);
@@ -111,8 +111,10 @@ class PasswordResetServiceTest {
         doThrow(new MailSendException("provider unavailable"))
             .when(emailSender).sendResetLink(eq("person@example.com"), anyString());
 
-        assertDoesNotThrow(() -> service.requestPasswordReset("person@example.com"));
+        ApiException exception = assertThrows(ApiException.class,
+            () -> service.requestPasswordReset("person@example.com"));
 
+        assertEquals("PASSWORD_RESET_UNAVAILABLE", exception.getCode());
         verify(resetRepository, never()).issueForUser(any(), anyString(), any());
     }
 
