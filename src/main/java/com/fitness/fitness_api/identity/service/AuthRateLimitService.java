@@ -18,6 +18,9 @@ public class AuthRateLimitService {
     private static final Duration PASSWORD_RESET_WINDOW = Duration.ofMinutes(15);
     private static final int PASSWORD_RESET_REQUEST_LIMIT = 5;
     private static final int PASSWORD_RESET_COMPLETION_LIMIT = 10;
+    private static final Duration EMAIL_VERIFICATION_WINDOW = Duration.ofMinutes(15);
+    private static final int EMAIL_VERIFICATION_REQUEST_LIMIT = 5;
+    private static final int EMAIL_VERIFICATION_COMPLETION_LIMIT = 10;
 
     private final AuthRateLimitRepository repository;
     private final AuthRateLimitProperties properties;
@@ -57,6 +60,16 @@ public class AuthRateLimitService {
     public void checkPasswordResetCompletionAllowed(String clientAddress) {
         consume("PASSWORD_RESET_COMPLETE_IP", normalizeAddress(clientAddress),
             PASSWORD_RESET_WINDOW, PASSWORD_RESET_COMPLETION_LIMIT);
+    }
+
+    public void checkEmailVerificationRequestAllowed(String clientAddress) {
+        consume("EMAIL_VERIFICATION_REQUEST_IP", normalizeAddress(clientAddress),
+            EMAIL_VERIFICATION_WINDOW, EMAIL_VERIFICATION_REQUEST_LIMIT);
+    }
+
+    public void checkEmailVerificationCompletionAllowed(String clientAddress) {
+        consume("EMAIL_VERIFICATION_COMPLETE_IP", normalizeAddress(clientAddress),
+            EMAIL_VERIFICATION_WINDOW, EMAIL_VERIFICATION_COMPLETION_LIMIT);
     }
 
     public int cleanupExpiredBuckets() {
