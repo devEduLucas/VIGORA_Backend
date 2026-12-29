@@ -48,7 +48,7 @@ flowchart TD
 
 - Cadastro, login e autenticação com JWT.
 - Access tokens de curta duração e refresh tokens com rotação.
-- Recuperação de senha por token de uso único e integração SMTP.
+- Recuperação de senha e confirmação de e-mail por tokens de uso único e integração SMTP.
 - Autorização por permissões e isolamento dos dados por proprietário.
 - Perfil, medidas corporais, objetivos, restrições e consentimentos.
 - Exportação e exclusão da conta.
@@ -203,8 +203,8 @@ Os dados do MySQL ficam no volume `vigora_mysql_data`. O comando `docker compose
 | `JWT_ACCESS_TOKEN_TTL` | Validade do access token (padrão: 15 minutos). |
 | `JWT_REFRESH_TOKEN_TTL` | Validade do refresh token (padrão: 30 dias). |
 | `CORS_ALLOWED_ORIGINS` | Origens exatas permitidas para clientes web. |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Configuração SMTP para recuperação de senha. |
-| `PASSWORD_RESET_MAIL_FROM` / `PASSWORD_RESET_URL` | Remetente e URL do fluxo de redefinição. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Configuração SMTP para recuperação e confirmação de e-mail. |
+| `PASSWORD_RESET_MAIL_FROM` / `PASSWORD_RESET_URL` | Remetente e deep link do fluxo de redefinição (ex.: `vigora://reset-password`). |\n| `EMAIL_VERIFICATION_URL` / `EMAIL_VERIFICATION_TOKEN_TTL` | Deep link de confirmação (ex.: `vigora://verify-email`) e validade do token. |
 | `GEMINI_API_KEY` | Chave da integração Gemini para interpretação de refeições. |
 | `GEMINI_MODEL` | Modelo Gemini configurável (padrão definido pela aplicação: `gemini-3.8-flash`). |
 | `USDA_FDC_API_KEY` | Chave opcional para consulta complementar ao USDA FoodData Central. |
@@ -219,7 +219,7 @@ Os endpoints de negócio utilizam o prefixo `/api/v1`.
 
 | Domínio | Prefixos |
 |---|---|
-| Autenticação e recuperação | `/auth` |
+| Autenticação, recuperação e confirmação de e-mail | `/auth` |
 | Perfil e conta | `/users/me` |
 | Exercícios e catálogo | `/exercises`, `/equipment`, `/muscle-groups` |
 | Fichas e dias de treino | `/workouts`, `/workout-days` |
