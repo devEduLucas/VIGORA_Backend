@@ -9,8 +9,7 @@ import java.time.Duration;
 public record PasswordResetProperties(
     Duration tokenTtl,
     String mailFrom,
-    String resetUrl,
-    String smtpHost
+    String resetUrl
 ) {
     public PasswordResetProperties {
         tokenTtl = tokenTtl == null || tokenTtl.isNegative() || tokenTtl.isZero()
@@ -18,10 +17,8 @@ public record PasswordResetProperties(
             ? Duration.ofMinutes(30) : tokenTtl;
     }
 
-    public boolean hasDeliveryConfiguration() {
-        if (smtpHost == null || smtpHost.isBlank()
-                || mailFrom == null || mailFrom.isBlank()
-                || resetUrl == null || resetUrl.isBlank()) {
+    public boolean hasLinkConfiguration() {
+        if (mailFrom == null || mailFrom.isBlank() || resetUrl == null || resetUrl.isBlank()) {
             return false;
         }
 

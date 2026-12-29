@@ -23,17 +23,9 @@ spring:
     validate-on-migrate: true
     clean-disabled: true
 
-  mail:
-    host: ${MAIL_HOST:}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    properties:
-      "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:true}
-      "[mail.smtp.starttls.enable]": ${MAIL_SMTP_STARTTLS:true}
-      "[mail.smtp.connectiontimeout]": 5000
-      "[mail.smtp.timeout]": 5000
-      "[mail.smtp.writetimeout]": 5000
+brevo:
+  api-key: ${BREVO_API_KEY:}
+  sender-name: ${BREVO_SENDER_NAME:VIGORA}
 
 server:
   port: ${PORT:8080}
@@ -58,13 +50,11 @@ security:
     token-ttl: ${PASSWORD_RESET_TOKEN_TTL:PT30M}
     mail-from: ${PASSWORD_RESET_MAIL_FROM:}
     reset-url: ${PASSWORD_RESET_URL:}
-    smtp-host: ${MAIL_HOST:}
 
   email-verification:
     token-ttl: ${EMAIL_VERIFICATION_TOKEN_TTL:PT30M}
     mail-from: ${EMAIL_VERIFICATION_MAIL_FROM:${PASSWORD_RESET_MAIL_FROM:}}
     verification-url: ${EMAIL_VERIFICATION_URL:}
-    smtp-host: ${MAIL_HOST:}
 
   rate-limit:
     login-window: ${AUTH_LOGIN_RATE_WINDOW:PT15M}
@@ -88,9 +78,3 @@ nutrition:
       api-key: ${USDA_FDC_API_KEY:}
     rate-limit:
       max-analyses-per-user-per-hour: ${NUTRITION_AI_MAX_ANALYSES_PER_USER_PER_HOUR:20}
-
-# SMTP availability must not make the API health check fail.
-management:
-  health:
-    mail:
-      enabled: false

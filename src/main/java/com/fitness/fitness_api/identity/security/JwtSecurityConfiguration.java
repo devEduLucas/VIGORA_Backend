@@ -23,7 +23,8 @@ import java.util.Base64;
     PasswordResetProperties.class,
     EmailVerificationProperties.class,
     CorsProperties.class,
-    GoogleAuthProperties.class
+    GoogleAuthProperties.class,
+    BrevoEmailProperties.class
 })
 public class JwtSecurityConfiguration {
 

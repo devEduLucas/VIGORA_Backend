@@ -14,7 +14,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mail.MailSendException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
@@ -41,7 +40,7 @@ class PasswordResetServiceTest {
     private PasswordResetService service;
     private final PasswordResetProperties properties = new PasswordResetProperties(
         Duration.ofMinutes(30), "no-reply@vigora.example",
-        "https://app.vigora.example/reset-password", "smtp.vigora.example"
+        "https://app.vigora.example/reset-password"
     );
 
     @BeforeEach
@@ -55,10 +54,10 @@ class PasswordResetServiceTest {
     void acceptsVigoraMobileDeepLinkAsPasswordResetTarget() {
         PasswordResetProperties mobileProperties = new PasswordResetProperties(
             Duration.ofMinutes(30), "no-reply@vigora.example",
-            "vigora://reset-password", "smtp.vigora.example"
+            "vigora://reset-password"
         );
 
-        assertTrue(mobileProperties.hasDeliveryConfiguration());
+        assertTrue(mobileProperties.hasLinkConfiguration());
     }
 
     @Test
@@ -108,7 +107,7 @@ class PasswordResetServiceTest {
         user.setStatus(UsuarioStatus.ATIVO);
         when(emailSender.isAvailable()).thenReturn(true);
         when(usuarioRepository.findByEmailIgnoreCase("person@example.com")).thenReturn(Optional.of(user));
-        doThrow(new MailSendException("provider unavailable"))
+        doThrow(new EmailDeliveryException("provider unavailable"))
             .when(emailSender).sendResetLink(eq("person@example.com"), anyString());
 
         ApiException exception = assertThrows(ApiException.class,

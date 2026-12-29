@@ -14,14 +14,15 @@ A aplicação lê:
 | `JWT_ACCESS_TOKEN_TTL` | Duração do access token (padrão 15 min) |
 | `JWT_REFRESH_TOKEN_TTL` | Duração do refresh token (padrão 30 dias) |
 | `CORS_ALLOWED_ORIGINS` | Origens exatas separadas por vírgula; vazio bloqueia acesso CORS de browser |
-| `MAIL_HOST` | Servidor SMTP; obrigatório para recuperação de senha |
-| `MAIL_PORT` | Porta SMTP (padrão 587) |
-| `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciais SMTP, quando exigidas pelo provedor |
-| `MAIL_SMTP_AUTH` | Habilita autenticação SMTP (padrão true) |
-| `MAIL_SMTP_STARTTLS` | Habilita STARTTLS (padrão true) |
-| `PASSWORD_RESET_MAIL_FROM` | Remetente verificado usado nas mensagens |
+| `BREVO_API_KEY` | Chave da API transacional Brevo; obrigatória para envio de e-mails |
+| `BREVO_SENDER_NAME` | Nome exibido do remetente (padrão `VIGORA`) |
+| `PASSWORD_RESET_MAIL_FROM` | E-mail remetente verificado para recuperação de senha |
 | `PASSWORD_RESET_URL` | URL HTTPS da tela de redefinição no cliente |
 | `PASSWORD_RESET_TOKEN_TTL` | Expiração do token (padrão 30 min; máximo 2 h) |
+| `EMAIL_VERIFICATION_MAIL_FROM` | E-mail remetente verificado para confirmação (opcional; usa PASSWORD_RESET_MAIL_FROM como fallback) |
+| `EMAIL_VERIFICATION_URL` | Deep link ou URL de confirmação |
+| `EMAIL_VERIFICATION_TOKEN_TTL` | Expiração do token de confirmação (padrão 30 min; máximo 2 h) |
+| `GOOGLE_OAUTH_CLIENT_IDS` | OAuth Client IDs permitidos, separados por vírgula |
 | `AUTH_LOGIN_RATE_WINDOW` | Janela de login (padrão 15 min) |
 | `AUTH_LOGIN_LIMIT_PER_IP` | Logins/IP por janela (padrão 60) |
 | `AUTH_LOGIN_LIMIT_PER_ACCOUNT_IP` | Logins por conta+IP/janela (padrão 5) |
@@ -38,7 +39,7 @@ Gere `JWT_SECRET` localmente com `openssl rand -base64 32` ou com `[Convert]::To
 
 Configure `CORS_ALLOWED_ORIGINS` com os domínios completos, por exemplo `https://app.vigora.com.br,https://www.vigora.com.br`. Não use `*`; a lista é comparada com as origens exatas. CORS permite somente métodos da API e headers `Authorization`, `Content-Type` e `Accept`, expõe `Retry-After` e `Content-Disposition`, e não permite credenciais/cookies. O padrão vazio bloqueia CORS cross-origin; clientes nativos não são afetados.
 
-SMTP deve usar TLS/STARTTLS, credenciais de um remetente validado e timeouts finitos. Não coloque credenciais de e-mail no repositório. Em produção, use URL HTTPS do app e valide o domínio do remetente no provedor.
+O backend envia e-mails pela API transacional do Brevo em HTTPS (porta 443), sem abrir conexão SMTP. Configure `BREVO_API_KEY` como segredo e use um endereço remetente validado no Brevo em `PASSWORD_RESET_MAIL_FROM` e `EMAIL_VERIFICATION_MAIL_FROM`. Não coloque credenciais no repositório. Em produção, use URL HTTPS do app ou os deep links nativos já configurados.
 
 ## Ambiente local com Docker Compose
 
@@ -50,7 +51,7 @@ O compose.yaml inicia MySQL 8.4 e API em containers separados. O serviço da API
 - API: http://localhost:8080; health check: /actuator/health.
 - O volume vigora_mysql_data mantém os dados entre reinicializações. docker compose down -v apaga o volume.
 - O MySQL não publica a porta 3306 no host, evitando conflito com uma instalação local.
-- Não versione o arquivo .env. SMTP é opcional no desenvolvimento e necessário para testar recuperação por e-mail.
+- Não versione o arquivo .env. A chave Brevo é opcional no desenvolvimento, mas necessária para testar envio de recuperação e confirmação por e-mail.
 
 ## Banco
 
@@ -92,7 +93,7 @@ O projeto ainda não configura armazenamento de mídia/objetos/CDN, processament
 ## Checklist de release
 
 - [ ] Configurar CORS, TLS, rate limit, monitoramento, backups e alertas no host real.
-- [ ] Configurar e testar o provedor SMTP e o deep link/URL HTTPS de recuperação de senha.
+- [ ] Configurar e testar a API transacional Brevo, o remetente verificado e o deep link/URL HTTPS de recuperação de senha e confirmação.
 - [ ] Implementar e validar verificação de e-mail antes de abrir cadastro público.
 - [ ] Executar testes de integração HTTP dos controladores e isolamento entre usuários (catálogos, fichas, refeições e metas).
 - [ ] Validar exclusão/exportação com política de retenção aprovada.

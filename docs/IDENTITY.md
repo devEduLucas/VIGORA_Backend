@@ -27,7 +27,7 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - `POST /api/v1/auth/email/verification/confirm` consome o token temporário, de uso único, e grava `usuarios.email_verificado_em`.
 - Contas criadas por senha recebem um access token restrito até a confirmação: somente o registro do consentimento legal pode ser feito com esse token. As demais rotas autenticadas exigem a claim `email_verified=true`.
 - O login por e-mail/senha responde HTTP 403 com `EMAIL_NOT_VERIFIED` enquanto o endereço não estiver confirmado. Após a confirmação, o app rotaciona o refresh token para receber um access token com a claim atualizada.
-- O link nativo usa `vigora://verify-email?token=...`. Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `EMAIL_VERIFICATION_MAIL_FROM` (ou `PASSWORD_RESET_MAIL_FROM`) e `EMAIL_VERIFICATION_URL`.
+- O link nativo usa `vigora://verify-email?token=...`. Configure `BREVO_API_KEY`, `BREVO_SENDER_NAME`, `EMAIL_VERIFICATION_MAIL_FROM` (ou `PASSWORD_RESET_MAIL_FROM`) e `EMAIL_VERIFICATION_URL`. O envio usa a API HTTPS do Brevo (porta 443), sem conexão SMTP.
 
 ## Autenticação com Google
 
@@ -44,8 +44,8 @@ Identity implementa cadastro, autenticação, validação JWT, rotação de refr
 - O token tem 256 bits aleatórios, é enviado por e-mail, persiste somente como SHA-256, expira em 30 minutos por padrão e só pode ser consumido uma vez.
 - Uma nova solicitação invalida links anteriores da mesma conta. A conclusão altera a senha e revoga todas as sessões de refresh da conta.
 - Tokens inválidos, expirados, usados ou associados a contas inativas recebem o mesmo erro.
-- O recurso falha fechado com HTTP 503 quando SMTP, remetente ou URL do cliente não estão configurados. Falhas do provedor não persistem um novo token.
-- Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `PASSWORD_RESET_MAIL_FROM`, `PASSWORD_RESET_URL` e, opcionalmente, `PASSWORD_RESET_TOKEN_TTL`. Use uma URL HTTPS quando houver uma página web de recuperação ou o deep link nativo `vigora://reset-password` para abrir o aplicativo.
+- O recurso falha fechado com HTTP 503 quando a chave da API Brevo, o remetente verificado ou a URL do cliente não estão configurados. Falhas do provedor não persistem um novo token.
+- Configure `BREVO_API_KEY`, `BREVO_SENDER_NAME`, `PASSWORD_RESET_MAIL_FROM`, `PASSWORD_RESET_URL` e, opcionalmente, `PASSWORD_RESET_TOKEN_TTL`. Use uma URL HTTPS quando houver uma página web de recuperação ou o deep link nativo `vigora://reset-password` para abrir o aplicativo.
 
 ## Variáveis
 
@@ -88,4 +88,4 @@ A exclusão exige a senha atual e remove sessão/ficha/variação/exercício par
 
 ## Limites antes da produção
 
-MFA ainda não faz parte do backend. A configuração SMTP é necessária para habilitar recuperação de senha e confirmação de e-mail em produção. A autenticação Google requer os OAuth Client IDs corretos no Google Cloud Console e em `GOOGLE_OAUTH_CLIENT_IDS` no ambiente do backend. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Access tokens já emitidos permanecem válidos até sua expiração curta; após recuperação, refresh tokens são revogados e o cliente deve autenticar novamente.
+MFA ainda não faz parte do backend. A chave da API transacional do Brevo e um remetente verificado são necessários para habilitar recuperação de senha e confirmação de e-mail em produção. A autenticação Google requer os OAuth Client IDs corretos no Google Cloud Console e em `GOOGLE_OAUTH_CLIENT_IDS` no ambiente do backend. O rate limiting da aplicação é compartilhado pelo banco, mas um gateway/WAF de borda continua recomendado para absorver tráfego volumoso antes de chegar à JVM e ao MySQL. Antes do cadastro público, conclua revisão de privacidade/LGPD. Access tokens já emitidos permanecem válidos até sua expiração curta; após recuperação, refresh tokens são revogados e o cliente deve autenticar novamente.

@@ -1,0 +1,64 @@
+package com.fitness.fitness_api.identity.service;
+
+import com.fitness.fitness_api.identity.security.BrevoEmailProperties;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import java.util.List;
+import java.util.Map;
+
+@Component
+public class BrevoEmailClient {
+
+    private static final String TRANSACTIONAL_EMAIL_ENDPOINT =
+        "https://api.brevo.com/v3/smtp/email";
+
+    private final RestClient restClient;
+    private final BrevoEmailProperties properties;
+
+    public BrevoEmailClient(
+            RestClient.Builder restClientBuilder,
+            BrevoEmailProperties properties) {
+        this.restClient = restClientBuilder.build();
+        this.properties = properties;
+    }
+
+    public boolean isAvailable() {
+        return properties.isConfigured();
+    }
+
+    public void send(String senderEmail, String recipient, String subject, String textContent) {
+        if (!isAvailable()) {
+            throw new EmailDeliveryException("Brevo transactional email API is not configured.");
+        }
+
+        Map<String, Object> payload = Map.of(
+            "sender", Map.of(
+                "name", properties.senderName(),
+                "email", senderEmail
+            ),
+            "to", List.of(Map.of("email", recipient)),
+            "subject", subject,
+            "textContent", textContent
+        );
+
+        try {
+            restClient.post()
+                .uri(TRANSACTIONAL_EMAIL_ENDPOINT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .header("api-key", properties.apiKey())
+                .body(payload)
+                .retrieve()
+                .toBodilessEntity();
+        } catch (RestClientException exception) {
+            // Keep provider response details and credentials out of API responses.
+            throw new EmailDeliveryException(
+                "Brevo did not accept the transactional email request.",
+                exception
+            );
+        }
+    }
+}

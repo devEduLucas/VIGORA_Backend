@@ -13,7 +13,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mail.MailSendException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -38,7 +37,7 @@ class EmailVerificationServiceTest {
     private EmailVerificationService service;
     private final EmailVerificationProperties properties = new EmailVerificationProperties(
         Duration.ofMinutes(30), "no-reply@vigora.example",
-        "vigora://verify-email", "smtp.vigora.example"
+        "vigora://verify-email"
     );
 
     @BeforeEach
@@ -106,7 +105,7 @@ class EmailVerificationServiceTest {
         user.setStatus(UsuarioStatus.ATIVO);
         when(emailSender.isAvailable()).thenReturn(true);
         when(usuarioRepository.findByEmailIgnoreCase("person@example.com")).thenReturn(Optional.of(user));
-        doThrow(new MailSendException("provider unavailable"))
+        doThrow(new EmailDeliveryException("provider unavailable"))
             .when(emailSender).sendVerificationLink(eq("person@example.com"), anyString());
 
         ApiException exception = assertThrows(ApiException.class,
