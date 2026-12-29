@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,6 +27,7 @@ class AuthenticationFlowHttpIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JsonMapper jsonMapper;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
 
     @Test
@@ -86,17 +88,70 @@ class AuthenticationFlowHttpIntegrationTest {
         String registeredAccessToken = jsonMapper
             .readTree(registration.getResponse().getContentAsString())
             .get("accessToken").asString();
+        String registrationRefreshToken = jsonMapper
+            .readTree(registration.getResponse().getContentAsString())
+            .get("refreshToken").asString();
 
-        // This exercises the signed token decoder, issuer validation, authority conversion,
-        // method security and the protected route rather than injecting a mocked Jwt principal.
+        // A newly registered password account is authenticated only for recording consent
+        // until its e-mail has been verified.
         mockMvc.perform(get("/api/v1/exercises")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + registeredAccessToken)
                 .param("page", "0")
-                .param("size", "1")
+                .param("size", "1"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        mockMvc.perform(post("/api/v1/users/me/consents")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + registeredAccessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "type", "ACEITE_TERMOS_E_PRIVACIDADE",
+                    "termsVersion", "DRAFT-0.1",
+                    "purpose", "Aceite dos Termos de Uso e ciência da Política de Privacidade do VIGORA.",
+                    "accepted", true,
+                    "source", "APP_MOBILE"
+                ))))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/auth/login")
                 .with(request -> {
                     request.setRemoteAddr(clientIp);
                     return request;
-                }))
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "email", email,
+                    "senha", password
+                ))))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+
+        jdbcTemplate.update(
+            "UPDATE usuarios SET email_verificado_em = UTC_TIMESTAMP(6) WHERE email = ?",
+            email
+        );
+
+        MvcResult registrationRefresh = mockMvc.perform(post("/api/v1/auth/refresh")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "refreshToken", registrationRefreshToken
+                ))))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        String verifiedAccessToken = jsonMapper
+            .readTree(registrationRefresh.getResponse().getContentAsString())
+            .get("accessToken").asString();
+
+        // Refresh after confirmation issues an access token carrying email_verified=true.
+        mockMvc.perform(get("/api/v1/exercises")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + verifiedAccessToken)
+                .param("page", "0")
+                .param("size", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content").isArray());
 
