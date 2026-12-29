@@ -133,6 +133,7 @@ class AuthenticationFlowHttpIntegrationTest {
             email
         );
         // The test transaction may still hold the newly registered unverified Usuario.
+        entityManager.flush();
         entityManager.clear();
 
         MvcResult registrationRefresh = mockMvc.perform(post("/api/v1/auth/refresh")
