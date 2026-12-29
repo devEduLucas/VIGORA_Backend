@@ -71,6 +71,10 @@ Cada item preserva nome/marca, quantidade, unidade, gramas/ml quando conhecidos,
 
 Metas aceitam kcal, proteínas, carboidratos, gorduras e fibras, com início/fim de vigência. POST e PUT verificam sobreposição de períodos sob lock transacional por usuário. O PATCH de encerramento define a data final, exige que ela não anteceda o início e também verifica conflitos. O resumo diário usa o fuso do perfil para calcular o intervalo civil local e então agrega por instantes.
 
+## Assistente de nutrição com IA
+
+A primeira versão do assistente está documentada em [NUTRITION_AI.md](NUTRITION_AI.md). Ela interpreta descrições com Gemini, busca primeiro no catálogo TACO, usa USDA FoodData Central como complemento e exige revisão/confirmacão antes de salvar. As chaves dos provedores são configuradas somente no ambiente do backend.
+
 ## Limitações conhecidas
 
-Ainda não há importador administrativo em runtime, inclusão de porções personalizadas em alimento global, histórico paginado de metas, relatório avançado de micronutrientes, barcode/Open Food Facts ou recomendações alimentares. As sugestões com IA e planejamento alimentar continuam fora do MVP.
+Ainda não há importador administrativo em runtime, inclusão de porções personalizadas em alimento global, histórico paginado de metas, relatório avançado de micronutrientes ou barcode/Open Food Facts.

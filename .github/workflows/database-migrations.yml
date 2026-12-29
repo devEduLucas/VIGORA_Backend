@@ -89,7 +89,7 @@ jobs:
           role_permission_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM papel_permissoes;")"
           password_reset_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'password_reset_tokens';")"
 
-          test "$table_count" -eq 38
+          test "$table_count" -eq 39
           test "$exercise_count" -eq 20
           test "$variation_count" -eq 38
           test "$muscle_count" -eq 16
