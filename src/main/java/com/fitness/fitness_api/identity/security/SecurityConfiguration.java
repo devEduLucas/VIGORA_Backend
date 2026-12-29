@@ -15,6 +15,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
@@ -93,8 +94,7 @@ public class SecurityConfiguration {
                     writeSecurityProblem(jsonMapper, response, HttpStatus.UNAUTHORIZED,
                         "Não autenticado", "Autenticação necessária para acessar este recurso."))
                 .accessDeniedHandler((request, response, exception) ->
-                    writeSecurityProblem(jsonMapper, response, HttpStatus.FORBIDDEN,
-                        "Acesso negado", "Você não possui permissão para executar esta ação.")))
+                    writeAccessDeniedProblem(jsonMapper, response)))
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(
                     "/api/v1/auth/register",
@@ -125,12 +125,36 @@ public class SecurityConfiguration {
                     writeSecurityProblem(jsonMapper, response, HttpStatus.UNAUTHORIZED,
                         "Não autenticado", "Autenticação necessária para acessar este recurso."))
                 .accessDeniedHandler((request, response, exception) ->
-                    writeSecurityProblem(jsonMapper, response, HttpStatus.FORBIDDEN,
-                        "Acesso negado", "Você não possui permissão para executar esta ação."))
+                    writeAccessDeniedProblem(jsonMapper, response))
                 .jwt(jwt -> jwt
                     .decoder(jwtDecoder)
                     .jwtAuthenticationConverter(jwtAuthenticationConverter)))
             .build();
+    }
+
+    private static void writeAccessDeniedProblem(
+            JsonMapper jsonMapper,
+            jakarta.servlet.http.HttpServletResponse response) throws IOException {
+
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwtAuthentication
+                && Boolean.FALSE.equals(jwtAuthentication.getToken().getClaim("email_verified"))) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN,
+                "Confirme seu endereço de e-mail antes de continuar no VIGORA."
+            );
+            problem.setTitle("E-mail não confirmado");
+            problem.setProperty("code", "EMAIL_NOT_VERIFIED");
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            jsonMapper.writeValue(response.getOutputStream(), problem);
+            return;
+        }
+
+        writeSecurityProblem(
+            jsonMapper, response, HttpStatus.FORBIDDEN,
+            "Acesso negado", "Você não possui permissão para executar esta ação."
+        );
     }
 
     private static void writeSecurityProblem(
