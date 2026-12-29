@@ -1,7 +1,7 @@
 # VIGORA Backend
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/devEduLucas/VIGORA_Mobile/main/assets/icon.png" alt="VIGORA" width="104" />
+  <img src="https://raw.githubusercontent.com/devEduLucas/VIGORA_Mobile/main/assets/vigora-logo.svg" alt="VIGORA — Fitness, nutrição, evolução e treino" width="420" />
   <h3>A base que conecta treino, nutrição e evolução.</h3>
   <p>API REST e regras de negócio da plataforma VIGORA, desenvolvidas em Java e Spring Boot.</p>
   <p>
