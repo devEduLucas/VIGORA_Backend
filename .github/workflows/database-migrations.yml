@@ -91,10 +91,10 @@ jobs:
           email_verification_table_count="$("${mysql_cmd[@]}" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'email_verification_tokens';")"
 
           test "$table_count" -eq 40
-          test "$exercise_count" -eq 20
-          test "$variation_count" -eq 38
-          test "$muscle_count" -eq 16
-          test "$equipment_count" -eq 27
+          test "$exercise_count" -eq 70
+          test "$variation_count" -eq 146
+          test "$muscle_count" -eq 25
+          test "$equipment_count" -eq 46
           test "$nutrient_count" -eq 49
           test "$food_count" -eq 597
           test "$taco_portion_count" -eq 597

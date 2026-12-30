@@ -23,6 +23,6 @@ public class AccountController {
  }
  @DeleteMapping @ResponseStatus(HttpStatus.NO_CONTENT) @PreAuthorize("hasAuthority('USER_UPDATE_SELF')")
  public void delete(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody DeleteAccountRequest request){
-  service.delete(UUID.fromString(jwt.getSubject()),request.password());
+  service.delete(UUID.fromString(jwt.getSubject()),request);
  }
 }

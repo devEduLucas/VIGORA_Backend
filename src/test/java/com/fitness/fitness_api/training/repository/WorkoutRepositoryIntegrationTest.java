@@ -65,4 +65,39 @@ class WorkoutRepositoryIntegrationTest {
         assertTrue(repository.find(ownerId, workoutId).isEmpty());
         assertEquals(0, repository.search(ownerId, 0, 20).totalElements());
     }
+
+    @Test
+    @Transactional
+    void creatingActivatingAndDeletingWorkoutsAlwaysLeavesAtMostOneActive() {
+        UUID ownerId = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO usuarios (id, nome_completo, email, senha_hash, status)
+            VALUES (UUID_TO_BIN(?), 'Single Active Workout Test', ?, 'test-only-hash', 'ATIVO')
+            """, ownerId.toString(), "workout-active-" + ownerId + "@vigora.invalid");
+
+        UUID first = repository.create(ownerId, new CreateWorkoutRequest("Plano A", null));
+        UUID second = repository.create(ownerId, new CreateWorkoutRequest("Plano B", null));
+
+        assertFalse(repository.find(ownerId, first).orElseThrow().active());
+        assertTrue(repository.find(ownerId, second).orElseThrow().active());
+        assertEquals(1, activeCount(ownerId));
+
+        assertTrue(repository.update(ownerId, first,
+            new UpdateWorkoutRequest("Plano A", null, true)));
+        assertTrue(repository.find(ownerId, first).orElseThrow().active());
+        assertFalse(repository.find(ownerId, second).orElseThrow().active());
+        assertEquals(1, activeCount(ownerId));
+
+        assertTrue(repository.delete(ownerId, first));
+        assertTrue(repository.find(ownerId, second).orElseThrow().active());
+        assertTrue(repository.find(ownerId, first).isEmpty());
+        assertEquals(1, activeCount(ownerId));
+    }
+
+    private int activeCount(UUID ownerId) {
+        return jdbc.queryForObject("""
+            SELECT COUNT(*) FROM fichas_treino
+            WHERE usuario_id=UUID_TO_BIN(?) AND ativa=TRUE AND excluido_em IS NULL
+            """, Integer.class, ownerId.toString());
+    }
 }
