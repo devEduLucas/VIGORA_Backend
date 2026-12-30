@@ -81,6 +81,7 @@ public class WorkoutRepository {
  }
  @Transactional public boolean update(UUID u,UUID id,UpdateWorkoutRequest r){
   lockUser(u);
+  if(!ownsWorkout(u,id))return false;
   if(Boolean.TRUE.equals(r.active())){
    jdbc.update("UPDATE fichas_treino SET ativa=FALSE WHERE usuario_id=UUID_TO_BIN(:u) AND id<>UUID_TO_BIN(:id) AND excluido_em IS NULL AND ativa=TRUE",
     new MapSqlParameterSource().addValue("u",u.toString()).addValue("id",id.toString()));
