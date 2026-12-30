@@ -16,6 +16,8 @@ JOIN ranked_active_workouts ranked ON ranked.id = workout.id
 SET workout.ativa = FALSE
 WHERE ranked.active_rank > 1;
 
+-- TiDB validates all objects in a multi-clause ALTER TABLE against the original
+-- schema, so the generated column and its index must be created separately.
 ALTER TABLE fichas_treino
     ADD COLUMN usuario_ficha_ativa_id BINARY(16)
         GENERATED ALWAYS AS (
@@ -23,5 +25,7 @@ ALTER TABLE fichas_treino
                 WHEN ativa = TRUE AND excluido_em IS NULL THEN usuario_id
                 ELSE NULL
             END
-        ) VIRTUAL,
-    ADD UNIQUE KEY uk_fichas_usuario_ativa (usuario_ficha_ativa_id);
+        ) VIRTUAL;
+
+CREATE UNIQUE INDEX uk_fichas_usuario_ativa
+    ON fichas_treino (usuario_ficha_ativa_id);
