@@ -43,6 +43,10 @@ public class AccountRepository {
   List<String> rows=jdbc.query("SELECT senha_hash FROM usuarios WHERE id=UUID_TO_BIN(:u) AND status='ATIVO'",
    Map.of("u",u.toString()),(rs,n)->rs.getString(1));return rows.stream().findFirst().orElse(null);
  }
+ public String email(UUID u){
+  List<String> rows=jdbc.query("SELECT email FROM usuarios WHERE id=UUID_TO_BIN(:u) AND status='ATIVO'",
+   Map.of("u",u.toString()),(rs,n)->rs.getString(1));return rows.stream().findFirst().orElse(null);
+ }
  @Transactional public void delete(UUID u){
   jdbc.update("INSERT INTO solicitacoes_exclusao_conta(id,usuario_id,status) VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:u),'SOLICITADA')",
    new MapSqlParameterSource().addValue("id",UUID.randomUUID().toString()).addValue("u",u.toString()));
