@@ -46,7 +46,7 @@ public class AuthService {
             throw new InvalidPasswordException();
         }
         if (usuarioRepository.existsByEmailIgnoreCase(email)) {
-            throw new EmailAlreadyRegisteredException();
+            rejectDuplicateEmail(email);
         }
 
         Papel defaultRole = papelRepository.findByCodigo("USER")
@@ -120,6 +120,21 @@ public class AuthService {
             refreshToken,
             UserResponse.from(usuario)
         );
+    }
+
+
+    private void rejectDuplicateEmail(String email) {
+        Usuario existing = usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (existing != null
+                && existing.estaAtivo()
+                && existing.getEmailVerificadoEm() == null) {
+            throw ApiException.conflict(
+                "EMAIL_VERIFICATION_PENDING",
+                "Já existe um cadastro aguardando a confirmação deste e-mail. Solicite um novo link para concluir o cadastro."
+            );
+        }
+
+        throw new EmailAlreadyRegisteredException();
     }
 
     private String normalizeEmail(String email) {

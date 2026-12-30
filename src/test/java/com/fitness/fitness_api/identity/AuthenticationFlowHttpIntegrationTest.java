@@ -94,6 +94,22 @@ class AuthenticationFlowHttpIntegrationTest {
             .readTree(registration.getResponse().getContentAsString())
             .get("refreshToken").asString();
 
+        // A second signup with the same unverified email resumes confirmation;
+        // it must not create another account or overwrite the first password.
+        mockMvc.perform(post("/api/v1/auth/register")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "nomeCompleto", "Different Name",
+                    "email", email,
+                    "senha", "OutraSenha8!"
+                ))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("EMAIL_VERIFICATION_PENDING"));
+
         // A newly registered password account is authenticated only for recording consent
         // until its e-mail has been verified.
         mockMvc.perform(get("/api/v1/exercises")
