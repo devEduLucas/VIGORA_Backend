@@ -103,6 +103,47 @@ class AuthServiceTest {
     }
 
     @Test
+    void registerReturnsPendingVerificationForAnExistingUnverifiedAccount() {
+        Usuario pending = new Usuario();
+        pending.setStatus(com.fitness.fitness_api.identity.domain.UsuarioStatus.ATIVO);
+        pending.setEmail("eduardo@example.com");
+        when(usuarioRepository.existsByEmailIgnoreCase("eduardo@example.com")).thenReturn(true);
+        when(usuarioRepository.findByEmailIgnoreCase("eduardo@example.com"))
+            .thenReturn(Optional.of(pending));
+
+        ApiException exception = assertThrows(ApiException.class, () ->
+            authService.register(new RegisterRequest(
+                "Different Name", "eduardo@example.com", "OutraSenha123!"
+            ))
+        );
+
+        assertEquals("EMAIL_VERIFICATION_PENDING", exception.getCode());
+        assertEquals(409, exception.getStatus().value());
+        verify(passwordEncoder, never()).encode(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void registerKeepsVerifiedEmailsAsAlreadyRegistered() {
+        Usuario verified = new Usuario();
+        verified.setStatus(com.fitness.fitness_api.identity.domain.UsuarioStatus.ATIVO);
+        verified.setEmail("eduardo@example.com");
+        verified.setEmailVerificadoEm(LocalDateTime.now(ZoneOffset.UTC));
+        when(usuarioRepository.existsByEmailIgnoreCase("eduardo@example.com")).thenReturn(true);
+        when(usuarioRepository.findByEmailIgnoreCase("eduardo@example.com"))
+            .thenReturn(Optional.of(verified));
+
+        assertThrows(EmailAlreadyRegisteredException.class, () ->
+            authService.register(new RegisterRequest(
+                "Different Name", "eduardo@example.com", "OutraSenha123!"
+            ))
+        );
+
+        verify(passwordEncoder, never()).encode(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void loginIssuesTokensForValidCredentials() {
         Usuario usuario = new Usuario();
         usuario.setId(UUID.randomUUID());
