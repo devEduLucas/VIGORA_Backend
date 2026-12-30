@@ -1,7 +1,6 @@
 package com.fitness.fitness_api.identity.service;
 import com.fitness.fitness_api.identity.dto.ProfileDtos.DeleteAccountRequest;
 import com.fitness.fitness_api.identity.repository.AccountRepository;
-import com.fitness.fitness_api.identity.service.GoogleIdTokenVerifier;
 import com.fitness.fitness_api.shared.api.ApiException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
