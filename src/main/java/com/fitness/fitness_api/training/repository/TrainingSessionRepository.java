@@ -39,12 +39,12 @@ public class TrainingSessionRepository {
  private List<SessionExercise> exercises(UUID sessionId){
   return jdbc.query("""
    SELECT BIN_TO_UUID(id) id,BIN_TO_UUID(variacao_exercicio_id) variation_id,ordem,nome_exercicio_snapshot,
-   nome_variacao_snapshot,equipamento_principal_snapshot,met_snapshot,iniciado_em,finalizado_em,observacoes
+   nome_variacao_snapshot,equipamento_principal_snapshot,met_snapshot,grupos_musculares_snapshot,iniciado_em,finalizado_em,observacoes
    FROM exercicios_sessao WHERE sessao_treino_id=UUID_TO_BIN(:id) ORDER BY ordem
    """,Map.of("id",sessionId.toString()),(rs,n)->new SessionExercise(UUID.fromString(rs.getString("id")),
     uuidOrNull(rs.getString("variation_id")),rs.getInt("ordem"),rs.getString("nome_exercicio_snapshot"),
     rs.getString("nome_variacao_snapshot"),rs.getString("equipamento_principal_snapshot"),rs.getBigDecimal("met_snapshot"),
-    instant(rs.getTimestamp("iniciado_em")),instant(rs.getTimestamp("finalizado_em")),rs.getString("observacoes"),
+    rs.getString("grupos_musculares_snapshot"),instant(rs.getTimestamp("iniciado_em")),instant(rs.getTimestamp("finalizado_em")),rs.getString("observacoes"),
     sessionPrescriptions(UUID.fromString(rs.getString("id"))),sets(UUID.fromString(rs.getString("id")))));
  }
  private List<PrescriptionInput> sessionPrescriptions(UUID exerciseId){
