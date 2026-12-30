@@ -27,5 +27,6 @@ public final class ProfileDtos {
   @NotBlank @Size(max=255) String purpose,@NotNull Boolean accepted,@Size(max=40) String source){}
  public record Consent(UUID id,String type,String termsVersion,String purpose,boolean accepted,Instant acceptedAt,Instant revokedAt,String source){}
  public record DeleteAccountRequest(@Size(max=72) String password,@Size(max=8192) String googleIdToken){
-  public DeleteAccountRequest(String password){this(password,null);}\n }
+  public DeleteAccountRequest(String password){this(password,null);}
+ }
 }
