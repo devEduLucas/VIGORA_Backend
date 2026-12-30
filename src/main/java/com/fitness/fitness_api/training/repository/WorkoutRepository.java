@@ -72,7 +72,7 @@ public class WorkoutRepository {
 
  @Transactional public UUID create(UUID u,CreateWorkoutRequest r){
   lockUser(u);
-  jdbc.update("UPDATE fichas_treino SET ativa=FALSE WHERE usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL AND ativa=TRUE",
+  jdbc.update("UPDATE fichas_treino SET ativa=FALSE,versao=versao+1 WHERE usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL AND ativa=TRUE",
    Map.of("u",u.toString()));
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO fichas_treino(id,usuario_id,nome,descricao,ativa,versao) VALUES(UUID_TO_BIN(:id),UUID_TO_BIN(:u),:n,:d,TRUE,1)",
@@ -83,7 +83,7 @@ public class WorkoutRepository {
   lockUser(u);
   if(!ownsWorkout(u,id))return false;
   if(Boolean.TRUE.equals(r.active())){
-   jdbc.update("UPDATE fichas_treino SET ativa=FALSE WHERE usuario_id=UUID_TO_BIN(:u) AND id<>UUID_TO_BIN(:id) AND excluido_em IS NULL AND ativa=TRUE",
+   jdbc.update("UPDATE fichas_treino SET ativa=FALSE,versao=versao+1 WHERE usuario_id=UUID_TO_BIN(:u) AND id<>UUID_TO_BIN(:id) AND excluido_em IS NULL AND ativa=TRUE",
     new MapSqlParameterSource().addValue("u",u.toString()).addValue("id",id.toString()));
   }
   return jdbc.update("UPDATE fichas_treino SET nome=:n,descricao=:d,ativa=:a,versao=versao+1 WHERE id=UUID_TO_BIN(:id) AND usuario_id=UUID_TO_BIN(:u) AND excluido_em IS NULL",
