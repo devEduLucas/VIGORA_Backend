@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,19 +35,30 @@ public class BrevoEmailClient {
     }
 
     public void send(String senderEmail, String recipient, String subject, String textContent) {
+        send(senderEmail, recipient, subject, textContent, null);
+    }
+
+    public void send(
+            String senderEmail,
+            String recipient,
+            String subject,
+            String textContent,
+            String htmlContent) {
         if (!isAvailable()) {
             throw new EmailDeliveryException("Brevo transactional email API is not configured.");
         }
 
-        Map<String, Object> payload = Map.of(
-            "sender", Map.of(
-                "name", properties.senderName(),
-                "email", senderEmail
-            ),
-            "to", List.of(Map.of("email", recipient)),
-            "subject", subject,
-            "textContent", textContent
-        );
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("sender", Map.of(
+            "name", properties.senderName(),
+            "email", senderEmail
+        ));
+        payload.put("to", List.of(Map.of("email", recipient)));
+        payload.put("subject", subject);
+        payload.put("textContent", textContent);
+        if (htmlContent != null && !htmlContent.isBlank()) {
+            payload.put("htmlContent", htmlContent);
+        }
 
         try {
             restClient.post()
