@@ -64,7 +64,11 @@ public class EmailVerificationService {
         String rawToken = generateToken();
 
         try {
-            emailSender.sendVerificationLink(usuario.getEmail(), rawToken);
+            emailSender.sendVerificationLink(
+                usuario.getEmail(),
+                usuario.getNomeCompleto(),
+                rawToken
+            );
         } catch (EmailDeliveryException exception) {
             throw ApiException.serviceUnavailable(
                 "EMAIL_VERIFICATION_UNAVAILABLE",

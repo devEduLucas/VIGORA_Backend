@@ -37,7 +37,7 @@ class EmailVerificationServiceTest {
     private EmailVerificationService service;
     private final EmailVerificationProperties properties = new EmailVerificationProperties(
         Duration.ofMinutes(30), "no-reply@vigora.example",
-        "vigora://verify-email"
+        "https://vigora-backend.onrender.com/api/v1/auth/email/verification/link"
     );
 
     @BeforeEach
@@ -60,7 +60,7 @@ class EmailVerificationServiceTest {
         service.requestVerification(" PERSON@EXAMPLE.COM ");
 
         ArgumentCaptor<String> rawToken = ArgumentCaptor.forClass(String.class);
-        verify(emailSender).sendVerificationLink(eq("person@example.com"), rawToken.capture());
+        verify(emailSender).sendVerificationLink(eq("person@example.com"), isNull(), rawToken.capture());
         ArgumentCaptor<String> storedHash = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<LocalDateTime> expiry = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(verificationRepository).issueForUser(eq(userId), storedHash.capture(), expiry.capture());
@@ -81,7 +81,7 @@ class EmailVerificationServiceTest {
 
         assertDoesNotThrow(() -> service.requestVerification("unknown@example.com"));
 
-        verify(emailSender, never()).sendVerificationLink(anyString(), anyString());
+        verify(emailSender, never()).sendVerificationLink(anyString(), any(), anyString());
         verify(verificationRepository, never()).issueForUser(any(), anyString(), any());
     }
 
@@ -106,7 +106,7 @@ class EmailVerificationServiceTest {
         when(emailSender.isAvailable()).thenReturn(true);
         when(usuarioRepository.findByEmailIgnoreCase("person@example.com")).thenReturn(Optional.of(user));
         doThrow(new EmailDeliveryException("provider unavailable"))
-            .when(emailSender).sendVerificationLink(eq("person@example.com"), anyString());
+            .when(emailSender).sendVerificationLink(eq("person@example.com"), isNull(), anyString());
 
         ApiException exception = assertThrows(ApiException.class,
             () -> service.requestVerification("person@example.com"));

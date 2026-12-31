@@ -25,10 +25,11 @@ public record EmailVerificationProperties(
 
         try {
             URI uri = URI.create(verificationUrl);
-            return uri.getHost() != null
-                && ("https".equalsIgnoreCase(uri.getScheme())
-                    || "http".equalsIgnoreCase(uri.getScheme())
-                    || "vigora".equalsIgnoreCase(uri.getScheme()));
+            return "https".equalsIgnoreCase(uri.getScheme())
+                && uri.getHost() != null
+                && uri.getRawUserInfo() == null
+                && uri.getRawQuery() == null
+                && uri.getRawFragment() == null;
         } catch (IllegalArgumentException exception) {
             return false;
         }

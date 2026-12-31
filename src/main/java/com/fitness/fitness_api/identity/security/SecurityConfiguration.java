@@ -107,6 +107,7 @@ public class SecurityConfiguration {
                     "/api/v1/auth/email/verification/confirm",
                     "/api/v1/auth/google/login",
                     "/api/v1/auth/google/register",
+                    "/api/v1/auth/email/verification/link",
                     "/actuator/health"
                 ).permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/users/me/consents").authenticated()
